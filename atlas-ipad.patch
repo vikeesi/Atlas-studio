@@ -1,0 +1,279 @@
+diff --git a/public/manifest.webmanifest b/public/manifest.webmanifest
+index b237f315..f8d9dd5e 100644
+--- a/public/manifest.webmanifest
++++ b/public/manifest.webmanifest
+@@ -2,12 +2,11 @@
+   "background_color": "#fff",
+   "display": "standalone",
+   "orientation": "any",
+-  "name": "Azgaar's Fantasy Map Generator",
+-  "short_name": "Azgaar's Fantasy Map Generator",
++  "name": "Atlas Studio \u2014 iPad Edition",
++  "short_name": "Atlas Studio",
+   "description": "Web application generating interactive and highly customizable maps",
+-  "scope": "/Fantasy-Map-Generator/",
+-  "start_url": "/Fantasy-Map-Generator/?source=pwa",
+-  "url": "https://azgaar.github.io/Fantasy-Map-Generator",
++  "scope": "./",
++  "start_url": "./?source=pwa&tablet=1",
+   "icons": [
+     {
+       "src": "images/icons/icon_x512.png",
+diff --git a/src/app/chrome/tablet-workspace.css b/src/app/chrome/tablet-workspace.css
+new file mode 100644
+index 00000000..fe16f947
+--- /dev/null
++++ b/src/app/chrome/tablet-workspace.css
+@@ -0,0 +1,115 @@
++#tabletWorkspace, #tabletRestore { display: none; }
++html.tablet-workspace { -webkit-text-size-adjust: 100%; }
++.tablet-workspace #map { touch-action: none; -webkit-user-select: none; }
++.tablet-workspace #tabletWorkspace {
++  display: flex; position: fixed; z-index: 40; gap: 5px; align-items: center;
++  bottom: max(10px, env(safe-area-inset-bottom)); left: max(10px, env(safe-area-inset-left));
++  right: max(10px, env(safe-area-inset-right)); padding: 7px; border-radius: 15px;
++  background: #202832; color: #f5f6f8; box-shadow: 0 5px 22px #0005;
++  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
++}
++.tablet-workspace #tabletWorkspace button, .tablet-workspace #tabletRestore {
++  flex: 0 0 auto; min-height: 44px; min-width: 44px; padding: 0 12px; border: 1px solid #596674;
++  border-radius: 9px; background: #34414e; color: #fff; font: 600 14px system-ui, sans-serif;
++  touch-action: manipulation;
++}
++.tablet-workspace #tabletWorkspace button:active { background: #64798a; }
++.tablet-workspace #options {
++  position: fixed !important; top: max(10px, env(safe-area-inset-top)) !important;
++  right: max(10px, env(safe-area-inset-right)) !important; left: auto !important;
++  bottom: auto !important; margin: 0 !important; width: min(420px, calc(100vw - 20px)) !important;
++  max-height: calc(100dvh - 100px); overflow: auto; overscroll-behavior: contain;
++  border-radius: 14px; box-shadow: 0 6px 28px #0005; z-index: 35; box-sizing: border-box;
++  font-family: system-ui, sans-serif;
++}
++.tablet-workspace #options .drag-trigger { display: none; }
++.tablet-workspace #options .tab { display: flex; flex-wrap: wrap; position: sticky; top: 0; z-index: 2; background: var(--bg-light); }
++.tablet-workspace #options .tab button { min-height: 44px; flex: 1 1 auto; }
++.tablet-workspace #options button, .tablet-workspace .dialog-window button { min-height: 36px; touch-action: manipulation; }
++.tablet-workspace #options input:not([type=range]):not([type=checkbox]):not([type=radio]),
++.tablet-workspace #options select, .tablet-workspace .dialog-window select,
++.tablet-workspace .dialog-window input:not([type=range]):not([type=checkbox]):not([type=radio]) { min-height: 34px; font-size: max(16px, 1em); }
++.tablet-workspace #options input[type=checkbox], .tablet-workspace .dialog-window input[type=checkbox] { min-width: 20px; min-height: 20px; }
++.tablet-workspace .dialog-window { max-width: calc(100vw - 16px) !important; max-height: calc(100dvh - 84px); overflow: auto; box-sizing: border-box; border-radius: 10px; }
++.tablet-workspace .dialog-window > .dialog-content { max-height: calc(100dvh - 190px) !important; overscroll-behavior: contain; }
++.tablet-workspace .dialog-titlebar > .dialog-titlebar-button { min-width: 44px; min-height: 44px; }
++.tablet-workspace #optionsTrigger { min-width: 44px; min-height: 44px; }
++.tablet-workspace.tablet-map-only #tabletWorkspace, .tablet-workspace.tablet-map-only #collapsible { display: none; }
++.tablet-workspace.tablet-map-only #tabletRestore { display: block; position: fixed; bottom: max(10px, env(safe-area-inset-bottom)); left: 10px; z-index: 40; }
++@media (orientation: portrait) { .tablet-workspace #options { width: min(480px, calc(100vw - 20px)) !important; max-height: 55dvh; } }
++
++/* Chrome/iPad split view, safe areas and larger editor sliders */
++.tablet-workspace #tabletWorkspace { bottom: max(10px, env(safe-area-inset-bottom)); }
++.tablet-workspace #options input[type=range], .tablet-workspace .dialog-window input[type=range] { min-height: 36px; }
++.tablet-workspace #options select, .tablet-workspace .dialog-window select { max-width: 100%; }
++.tablet-workspace #options :focus-visible, .tablet-workspace #tabletWorkspace :focus-visible { outline: 2px solid #709fc4; outline-offset: 2px; }
++@media (max-width: 650px) { .tablet-workspace #options { max-height: 55dvh; } }
++
++/* Keep the scrollable toolbar reachable on narrow Chrome windows. */
++.tablet-workspace #tabletWorkspace { -webkit-overflow-scrolling: touch; }
++.tablet-workspace #tabletWorkspace button:focus-visible { outline-offset: -3px; }
++
++/* Atlas Studio 0.4: tablet layout corrections */
++.tablet-workspace #collapsible {
++  display: none !important;
++}
++
++.tablet-workspace #options {
++  background: #f4f5f7 !important;
++  color: #202832 !important;
++  opacity: 1 !important;
++  top: 10px !important;
++  bottom: 86px !important;
++  max-height: none !important;
++  height: auto !important;
++  overflow-y: auto !important;
++  overflow-x: hidden !important;
++  padding: 12px !important;
++}
++
++.tablet-workspace #options .tab {
++  display: flex !important;
++  justify-content: flex-end;
++  background: #f4f5f7 !important;
++  padding: 4px;
++}
++
++.tablet-workspace #options .tab > button:not(#optionsHide) {
++  display: none !important;
++}
++
++.tablet-workspace #optionsHide {
++  flex: 0 0 48px !important;
++  background: #34414e !important;
++  color: white !important;
++  border-radius: 8px;
++}
++
++.tablet-workspace #options button {
++  font-family: system-ui, sans-serif !important;
++  color: #202832;
++  min-height: 44px;
++}
++
++.tablet-workspace #options #sticked {
++  position: static !important;
++}
++
++.tablet-workspace #tooltip {
++  bottom: 86px !important;
++  pointer-events: none !important;
++}
++
++.tablet-workspace #assistantBubble {
++  display: none !important;
++}
++
++.tablet-workspace #tabletWorkspace {
++  z-index: 1000 !important;
++}
++
++.tablet-workspace .dialog-window {
++  max-height: calc(100dvh - 100px) !important;
++  background: #f4f5f7 !important;
++}
++
+diff --git a/src/app/chrome/tablet-workspace.ts b/src/app/chrome/tablet-workspace.ts
+new file mode 100644
+index 00000000..4cbab4be
+--- /dev/null
++++ b/src/app/chrome/tablet-workspace.ts
+@@ -0,0 +1,56 @@
++// Touch workspace: reuses the original commands and map engine.
++import { openTab, hideOptions } from "./options-panel";
++import { changeMapZoom, zoomTo, onViewportChange } from "@/ui/map/zoom";
++import { viewport } from "@/renderers/viewport/viewport";
++import "./tablet-workspace.css";
++
++const media = matchMedia("(any-pointer: coarse)");
++const root = document.documentElement;
++const bar = document.createElement("nav");
++bar.id = "tabletWorkspace";
++bar.setAttribute("aria-label", "Map workspace");
++const add = (label: string, action: () => void, title = label) => {
++  const button = document.createElement("button");
++  button.type = "button";
++  button.textContent = label;
++  button.setAttribute("aria-label", title);
++  button.addEventListener("click", action);
++  bar.append(button);
++  return button;
++};
++const click = (id: string) => document.getElementById(id)?.click();
++const toggleTab = (id: string) => {
++  const panel = document.getElementById("options");
++  if (panel && panel.style.display !== "none" && document.getElementById(id)?.classList.contains("active")) hideOptions();
++  else openTab(id);
++};
++add("Layers", () => toggleTab("layersTab"));
++add("Style", () => toggleTab("styleTab"));
++add("World", () => toggleTab("optionsTab"));
++add("Tools", () => toggleTab("toolsTab"));
++add("Search", () => click("searchButton"));
++add("Save", () => click("saveButton"));
++add("Load", () => click("loadButton"));
++add("Export", () => click("exportButton"));
++add("−", () => changeMapZoom(1 / 1.25), "Zoom out");
++const scale = add("100%", () => {
++  const {width, height} = options.map.graph;
++  const fit = Math.min(viewport.width / width, Math.max(1, viewport.height - 86) / height);
++  zoomTo(width / 2, height / 2, fit * 0.92, 0);
++}, "Fit entire map");
++add("+", () => changeMapZoom(1.25), "Zoom in");
++add("Map only", () => { hideOptions(); root.classList.toggle("tablet-map-only"); });
++const restore = document.createElement("button");
++restore.id = "tabletRestore";
++restore.type = "button";
++restore.textContent = "Show tools";
++restore.onclick = () => root.classList.remove("tablet-map-only");
++document.body.append(bar, restore);
++onViewportChange(() => { scale.textContent = `${Math.round(viewport.scale * 100)}%`; });
++const apply = () => {
++  const forced = new URLSearchParams(location.search).get("tablet");
++  const iPad = navigator.maxTouchPoints > 1 && /Mac|iPad/.test(navigator.platform);
++  root.classList.toggle("tablet-workspace", forced === "1" || (forced !== "0" && (media.matches || iPad)));
++};
++media.addEventListener("change", apply);
++apply();
+diff --git a/src/app/index.ts b/src/app/index.ts
+index b847997e..0a8ac5f8 100644
+--- a/src/app/index.ts
++++ b/src/app/index.ts
+@@ -2,6 +2,7 @@
+ import "@/model/globals";
+ import "@/model/options/options-defaults";
+ import "./chrome/tabs";
++import "./chrome/tablet-workspace";
+ import { changeCellsDensity, syncOptionInputs } from "./chrome/tabs/options-tab";
+ import { isLinkable, MAP_COMMANDS, openEconomyRegeneration, openMilitaryRegeneration } from "./map-commands";
+ 
+diff --git a/src/index.html b/src/index.html
+index 1071a5a8..033b35dd 100644
+--- a/src/index.html
++++ b/src/index.html
+@@ -2,9 +2,9 @@
+ <html lang="en">
+   <head>
+     <meta charset="utf-8" />
+-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+-    <title>Azgaar's Fantasy Map Generator</title>
+-    <meta name="application-name" content="Azgaar's Fantasy Map Generator" />
++    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
++    <title>Atlas Studio — iPad Edition</title>
++    <meta name="application-name" content="Atlas Studio" />
+     <meta name="author" content="Azgaar" />
+     <meta
+       name="description"
+@@ -26,19 +26,9 @@
+       content="Free web app that helps fantasy writers, game masters, and cartographers create and edit fantasy maps"
+     />
+     <meta name="twitter:image" content="images/preview.png" />
+-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-VJL3J26W7R"></script>
+-    <script>
+-      window.dataLayer = window.dataLayer || [];
+-      function gtag() {
+-        dataLayer.push(arguments);
+-      }
+-      gtag("js", new Date());
+-      gtag("config", "G-VJL3J26W7R");
+-    </script>
+     <link rel="icon" type="image/png" href="images/icons/favicon-32x32.png" sizes="32x32" />
+     <link rel="icon" type="image/png" href="images/icons/favicon-16x16.png" sizes="16x16" />
+     <link rel="apple-touch-icon" href="images/icons/maskable_icon_x192.png" />
+-    <link rel="canonical" href="https://azgaar.github.io/Fantasy-Map-Generator/" />
+     <link rel="manifest" href="manifest.webmanifest" />
+     <!-- inline css for loading screen -->
+     <style type="text/css">
+diff --git a/src/ui/map/canvas.ts b/src/ui/map/canvas.ts
+index 64339d5b..84873d5a 100644
+--- a/src/ui/map/canvas.ts
++++ b/src/ui/map/canvas.ts
+@@ -29,7 +29,7 @@ export function applyGraphSize(): void {
+  */
+ export function applyZoomExtent(): void {
+   const { width, height } = options.map.graph;
+-  const cover = Math.ceil(Math.max(viewport.width / width, viewport.height / height) * 1000) / 1000;
++  const cover = Math.min(viewport.width / width, viewport.height / height) * 0.25;
+ 
+   Options.set(o => (o.app.zoomExtent.min = cover));
+   const input = findEl<HTMLInputElement>("zoomExtentMin");
+diff --git a/vite.config.ts b/vite.config.ts
+index c6c7bc58..d679b040 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -96,7 +96,7 @@ const preloadApp = (): Plugin => {
+ 
+ export default ({ mode }: { mode: string }) => ({
+   root: "./src",
+-  base: mode === "electron" ? "./" : process.env.NETLIFY ? "/" : "/Fantasy-Map-Generator/",
++  base: mode === "electron" ? "./" : process.env.VITE_BASE_PATH || (process.env.NETLIFY ? "/" : "/Fantasy-Map-Generator/"),
+   plugins: [slimEnglish, preloadApp(), latestUpdate, ...(mode === "electron" ? [stripWebOnlyTags] : [])],
+   build: {
+     outDir: mode === "electron" ? "../dist-electron/renderer" : "../dist",
