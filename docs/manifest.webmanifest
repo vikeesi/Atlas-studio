@@ -1,0 +1,41 @@
+{
+  "background_color": "#fff",
+  "display": "standalone",
+  "orientation": "any",
+  "name": "Atlas Studio \u2014 iPad Edition",
+  "short_name": "Atlas Studio",
+  "description": "Web application generating interactive and highly customizable maps",
+  "scope": "./",
+  "start_url": "./?source=pwa&tablet=1",
+  "icons": [
+    {
+      "src": "images/icons/icon_x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "images/icons/maskable_icon_x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "images/icons/maskable_icon_x384.png",
+      "sizes": "384x384",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "images/icons/maskable_icon_x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "images/icons/maskable_icon_x128.png",
+      "sizes": "128x128",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
