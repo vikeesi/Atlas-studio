@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Atlas Studio — Island Generator</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{position:fixed;inset:0;max-height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#202b37;color:#e5eaf0;font:15px system-ui,sans-serif;color-scheme:dark}
+header,footer{display:flex;gap:8px;padding:8px;align-items:center;overflow-x:auto}
+header strong{white-space:nowrap}
+main{display:flex;min-height:0;overflow:hidden}
+#preview{flex:1;min-width:0;background:#7899ad}
+svg{width:100%;height:100%;display:block}
+aside{width:300px;max-width:45%;padding:16px;overflow:auto;background:#263441}
+button,select,input{font:inherit;color:inherit;background:#354655;border:1px solid #596b7c;border-radius:8px;padding:10px}
+button{min-height:44px;white-space:nowrap;cursor:pointer}
+select,input[type=range]{width:100%;margin:6px 0 18px}
+label{display:block;font-size:13px;color:#c5d2dd}
+h2{font-size:19px;margin-top:0}
+footer{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+#status{font-size:12px}
+</style>
+</head>
+<body>
+<header>
+<strong>ATLAS STUDIO / GEOGRAPHY</strong>
+<button id="back">Main map</button>
+<button id="auralis">Auralis</button>
+</header>
+<main>
+<div id="preview">
+<svg id="map" viewBox="0 0 1000 700">
+<rect width="1000" height="700" fill="#7899ad"/>
+<g id="land"></g>
+</svg>
+</div>
+<aside>
+<h2>Island generator</h2>
+<label>Landmass type</label>
+<select id="type">
+<option>Random island</option>
+<option>Continental island</option>
+<option>Elongated island</option>
+<option>Volcanic island</option>
+<option>Peninsula-rich island</option>
+<option>Archipelago</option>
+<option>Island chain</option>
+<option>Continent</option>
+</select>
+<label>Coastline complexity</label>
+<input id="rough" type="range" min="0" max="100" value="65">
+<label>Coastline detail</label>
+<input id="detail" type="range" min="0" max="100" value="65">
+<label>Elongation</label>
+<input id="elong" type="range" min="0" max="100" value="25">
+<label>Asymmetry</label>
+<input id="asym" type="range" min="0" max="100" value="55">
+<label>Rotation</label>
+<input id="rotation" type="range" min="-180" max="180" value="0">
+<label>Island count</label>
+<input id="count" type="range" min="2" max="12" value="5">
+<button id="random">Randomise shape</button>
+<p id="status">Adjust the settings or generate a new coastline.</p>
+</aside>
+</main>
+<footer>
+<button id="previous">Previous shape</button>
+<button id="reroll">Re-roll</button>
+<button id="send">Place in main world</button>
+<button id="download">Export geography</button>
+</footer>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const NS="http://www.w3.org/2000/svg";
+let seed=Math.floor(Math.random()*2147483647);
+let history=[];
+let polygons=[];
+
+function rng(s){
+ return ()=>{
+  s=(Math.imul(s,1664525)+1013904223)>>>0;
+  return s/4294967296;
+ };
+}
+
+function island(cx,cy,r,seed,stretch,rotation){
+ const rand=rng(seed);
+ const rough=+$("rough").value/100;
+ const detail=+$("detail").value/100;
+ const asym=+$("asym").value/100;
+ const type=$("type").value;
+
+ const frequencies=[2,3,4,5,7,9,13,17,23,31,43,61];
+ const waves=frequencies.map((f,i)=>({
+  f,
+  phase:rand()*Math.PI*2,
+  amplitude:(i<3?.16*asym+.04:.12/(i-1))*
+   (0.5+rand())*
+   (i>4?detail:1)
+ }));
+
+ const points=[];
+ const n=360;
+ for(let i=0;i<n;i++){
+  const a=i/n*Math.PI*2;
+  let noise=0;
+  for(const w of waves){
+   noise+=Math.sin(a*w.f+w.phase)*w.amplitude;
+  }
+
+  let radius=r*Math.max(.35,1+noise*rough*2.2);
+
+  if(type==="Peninsula-rich island"){
+   radius*=1+.23*rough*Math.pow(Math.max(0,Math.sin(a*5+seed)),3);
+  }
+
+  if(type==="Volcanic island"){
+   radius=r+(radius-r)*.42;
+  }
+
+  const x=Math.cos(a)*radius*(1+stretch*.85);
+  const y=Math.sin(a)*radius*(1-stretch*.42);
+
+  points.push([
+   cx+x*Math.cos(rotation)-y*Math.sin(rotation),
+   cy+x*Math.sin(rotation)+y*Math.cos(rotation)
+  ]);
+ }
+ return points;
+}
+
+function render(){
+ const type=$("type").value;
+ const rand=rng(seed);
+ const rotation=+$("rotation").value*Math.PI/180;
+ let stretch=+$("elong").value/100;
+
+ if(type==="Elongated island")stretch=Math.max(.8,stretch);
+ if(type==="Volcanic island")stretch*=.3;
+
+ polygons=[];
+
+ if(type==="Archipelago"||type==="Island chain"){
+  const count=+$("count").value;
+  const chain=type==="Island chain";
+
+  for(let i=0;i<count;i++){
+   const t=count===1?0:i/(count-1);
+   const x=chain?140+t*720:180+rand()*640;
+   const y=chain?220+t*260+rand()*90:140+rand()*420;
+   const r=chain?45+rand()*55:35+rand()*80;
+
+   polygons.push(island(
+    x,y,r,seed+i*137,
+    stretch,
+    rotation+(rand()-.5)
+   ));
+  }
+ }else{
+  const r=type==="Continent"?245:
+   type==="Continental island"?210:175;
+
+  polygons.push(island(
+   500,350,r,seed,stretch,rotation
+  ));
+ }
+
+ // Fit the complete generated shape inside the preview.
+ const all=polygons.flat();
+ const xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
+ const l=Math.min(...xs),r=Math.max(...xs);
+ const t=Math.min(...ys),b=Math.max(...ys);
+ const scale=Math.min(850/(r-l),570/(b-t),1.5);
+
+ polygons=polygons.map(poly=>poly.map(([x,y])=>[
+  500+(x-(l+r)/2)*scale,
+  350+(y-(t+b)/2)*scale
+ ]));
+
+ $("land").replaceChildren();
+
+ for(const points of polygons){
+  const path=document.createElementNS(NS,"polygon");
+  path.setAttribute("points",points.map(p=>p.join(",")).join(" "));
+  path.setAttribute("fill","#bac8ad");
+  path.setAttribute("stroke","#e5e9dc");
+  path.setAttribute("stroke-width","2");
+  path.setAttribute("stroke-linejoin","round");
+  $("land").append(path);
+ }
+
+ $("status").textContent=
+  polygons.length+" generated landmass(es) · Seed "+seed;
+
+ $("previous").disabled=!history.length;
+}
+
+function reroll(){
+ history.push(seed);
+ if(history.length>100)history.shift();
+ seed=Math.floor(Math.random()*2147483647);
+ render();
+}
+
+$("random").onclick=reroll;
+$("reroll").onclick=reroll;
+
+$("previous").onclick=()=>{
+ if(!history.length)return;
+ seed=history.pop();
+ render();
+};
+
+document.querySelectorAll("input,select").forEach(el=>{
+ el.addEventListener("input",render);
+});
+
+$("send").onclick=()=>{
+ try{
+  sessionStorage.setItem(
+   "atlas-transfer",
+   JSON.stringify(polygons)
+  );
+  location.href="./";
+ }catch(e){
+  $("status").textContent="Transfer failed. Export the geography instead.";
+ }
+};
+
+$("download").onclick=()=>{
+ const blob=new Blob(
+  [JSON.stringify({seed,polygons},null,2)],
+  {type:"application/json"}
+ );
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download="Atlas-islands-"+seed+".json";
+ a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+
+$("back").onclick=()=>location.href="./";
+$("auralis").onclick=()=>location.href="auralis.html";
+
+render();
+</script>
+</body>
+</html>
