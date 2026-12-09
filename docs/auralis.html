@@ -13,23 +13,28 @@ header strong{white-space:nowrap;padding:0 12px}
 button,input,select,textarea{font:inherit;color:inherit;background:#303f4e;border:1px solid #526171;border-radius:8px;padding:10px}
 button{min-height:44px;min-width:44px;white-space:nowrap;cursor:pointer;touch-action:manipulation}
 button.active{background:#657e8f}
-button:disabled{opacity:.4}
+button:disabled{opacity:.45}
 main{display:flex;flex:1;min-height:0;position:relative}
-#stage{flex:1;min-width:0;background:#263847;overflow:hidden}
-svg{width:100%;height:100%;touch-action:none;display:block}
-aside{width:310px;max-width:85vw;background:#202b37;padding:14px;overflow-y:auto;overscroll-behavior:contain}
+#stage{flex:1;min-width:0;background:#6f8ea5;overflow:hidden;position:relative}
+svg{width:100%;height:100%;touch-action:none;display:block;background:#6f8ea5}
+aside{width:340px;max-width:88vw;background:#202b37;padding:14px;overflow-y:auto;overscroll-behavior:contain}
 aside input:not([type=checkbox]),aside select,aside textarea{width:100%;margin:5px 0 12px}
 aside label{font-size:13px;color:#bcc9d5;display:block}
 aside h3{margin:16px 0 8px}
 aside textarea{min-height:110px;resize:vertical}
-#status{font-size:12px;padding:5px 12px;color:#bbcbd9;min-height:25px}
+#status{font-size:12px;padding:5px 12px;color:#bbcbd9;min-height:25px;background:#1b2732}
 .hidden{display:none!important}
-.land{stroke:#e0dfcf;stroke-width:2;stroke-linejoin:round}
-.land.selected{stroke:#fff;stroke-width:4}
+.land{stroke:#efefe7;stroke-width:2;stroke-linejoin:round}
+.land.selected{stroke:#ffffff;stroke-width:4}
 .land.locked{stroke-dasharray:6 4}
 .handle{fill:#fff;stroke:#253747;stroke-width:2}
 .maplabel{font-family:Georgia,serif;fill:#253747;font-size:17px;pointer-events:none;text-anchor:middle}
-@media(max-width:750px){aside{position:absolute;right:0;top:0;bottom:0;z-index:5;box-shadow:0 0 24px #0008}}
+.stack{display:flex;gap:8px;flex-wrap:wrap}
+.stack > *{flex:1}
+.small{font-size:12px;color:#aebccc}
+@media(max-width:750px){
+  aside{position:absolute;right:0;top:0;bottom:0;z-index:5;box-shadow:0 0 24px #0008}
+}
 </style>
 </head>
 <body>
@@ -42,29 +47,38 @@ aside textarea{min-height:110px;resize:vertical}
 <button id="export">Backup</button>
 <button id="import">Restore</button>
 </header>
+
 <main>
 <div id="stage">
 <svg id="canvas" viewBox="0 0 1600 1000">
-<rect x="-10000" y="-10000" width="20000" height="20000" fill="#66899e"/>
+<rect x="-10000" y="-10000" width="20000" height="20000" fill="#6f8ea5"/>
 <image id="reference" x="0" y="0" width="1600" height="1000" preserveAspectRatio="xMidYMid meet" pointer-events="none"/>
 <g id="lands"></g>
 <g id="handles"></g>
 </svg>
 </div>
+
 <aside id="inspector">
 <h2>World inspector</h2>
+
 <label>Project name</label>
 <input id="projectName" value="Auralis">
+
 <label>Current era</label>
 <input id="era" value="405 S.E.">
+
 <h3>Reference map</h3>
-<button id="loadReference">Import image</button>
-<button id="toggleReference">Show / hide</button>
+<div class="stack">
+  <button id="loadReference">Import image</button>
+  <button id="toggleReference">Show / hide</button>
+</div>
 <label>Reference opacity</label>
 <input id="opacity" type="range" min="0" max="100" value="45">
+
 <h3>Selected geography</h3>
 <label>Name</label>
 <input id="regionName">
+
 <label>Feature type</label>
 <select id="category">
 <option>Realm</option>
@@ -74,19 +88,46 @@ aside textarea{min-height:110px;resize:vertical}
 <option>Ancient territory</option>
 <option>Unexplored region</option>
 </select>
+
 <label>Canon status</label>
 <select id="canon">
 <option>Draft</option>
 <option>Established</option>
 <option>Canon locked</option>
 </select>
+
 <label>Colour</label>
-<input type="color" id="colour" value="#b7c3aa">
+<input type="color" id="colour" value="#c7d0b2">
+
 <label>History and geography</label>
 <textarea id="lore" placeholder="Regional history, settlements, cultures, ecology..."></textarea>
+
 <label>Associated characters</label>
 <textarea id="characters"></textarea>
+
 <button id="apply">Save details</button>
+
+<h3>Coastline shaping</h3>
+<p class="small">Draw a rough outline, then make it organic and keep re-randomising until it looks right.</p>
+
+<label>Roughness</label>
+<input id="roughness" type="range" min="0" max="100" value="38">
+
+<label>Detail</label>
+<input id="detail" type="range" min="0" max="100" value="45">
+
+<label>Smoothness</label>
+<input id="smoothness" type="range" min="0" max="100" value="58">
+
+<div class="stack">
+  <button id="organic">Organic coast</button>
+  <button id="reroll">Re-roll</button>
+</div>
+<div class="stack">
+  <button id="useCurrent">Use current as base</button>
+  <button id="resetBase">Reset to base</button>
+</div>
+
 <h3>Auralian naming</h3>
 <select id="nameType">
 <option>Ancient</option>
@@ -94,13 +135,18 @@ aside textarea{min-height:110px;resize:vertical}
 <option>Common</option>
 </select>
 <button id="suggest">Suggest name</button>
+
 <h3>Connection tools</h3>
 <label><input type="checkbox" id="snap"> Suggest land bridge when moved near another region</label>
-<button id="connect">Connect</button>
-<button id="disconnect">Disconnect</button>
+<div class="stack">
+  <button id="connect">Connect</button>
+  <button id="disconnect">Disconnect</button>
+</div>
 </aside>
 </main>
+
 <div id="status">Draw a region or import a reference map to begin.</div>
+
 <footer>
 <button data-mode="move" class="active">Move</button>
 <button data-mode="draw">Draw</button>
@@ -117,347 +163,685 @@ aside textarea{min-height:110px;resize:vertical}
 <button id="fit">Fit</button>
 <button id="zoomIn">+</button>
 </footer>
+
 <input type="file" id="imageFile" accept="image/*" hidden>
 <input type="file" id="projectFile" accept=".json,application/json" hidden>
+
 <script>
 "use strict";
-const $=id=>document.getElementById(id);
-const NS="http://www.w3.org/2000/svg";
-const KEY="atlas-auralis-v1";
-const clone=x=>JSON.parse(JSON.stringify(x));
-const fresh=()=>({
- version:1,project:"Auralis",era:"405 S.E.",
- regions:[],reference:"",opacity:45,referenceVisible:true
+
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const KEY = "atlas-auralis-v2";
+const clone = x => JSON.parse(JSON.stringify(x));
+
+const fresh = () => ({
+  version: 2,
+  project: "Auralis",
+  era: "405 S.E.",
+  regions: [],
+  reference: "",
+  opacity: 45,
+  referenceVisible: true
 });
-let state=fresh(), selected=null, mode="move";
-let past=[],future=[],draft=[],drag=null,connecting=null;
-let view=[0,0,1600,1000];
-try{
- const saved=localStorage.getItem(KEY);
- if(saved) state=JSON.parse(saved);
-}catch(e){}
-const say=s=>$("status").textContent=s;
-const region=()=>state.regions.find(r=>r.id===selected);
-const id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
-const centre=pts=>[
- pts.reduce((s,p)=>s+p[0],0)/pts.length,
- pts.reduce((s,p)=>s+p[1],0)/pts.length
-];
-function save(){
- try{localStorage.setItem(KEY,JSON.stringify(state))}
- catch(e){say("Autosave unavailable or storage full. Export a backup.")}
+
+let state = fresh(), selected = null, mode = "move";
+let past = [], future = [], draft = [], drag = null, connecting = null;
+let view = [0, 0, 1600, 1000];
+
+try {
+  const saved = localStorage.getItem(KEY);
+  if (saved) state = {...fresh(), ...JSON.parse(saved)};
+} catch(e) {}
+
+const say = s => $("status").textContent = s;
+const region = () => state.regions.find(r => r.id === selected);
+
+function id() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
-function checkpoint(){
- past.push(clone(state));
- if(past.length>30)past.shift();
- future=[];
+
+function randInt() {
+  return Math.floor(Math.random() * 2147483647);
 }
-function element(tag,attrs,parent){
- const e=document.createElementNS(NS,tag);
- for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);
- parent.append(e);return e;
-}
-function render(){
- $("lands").replaceChildren();
- $("handles").replaceChildren();
- $("reference").setAttribute("href",state.reference||"");
- $("reference").setAttribute("opacity",state.opacity/100);
- $("reference").style.display=state.referenceVisible?"":"none";
- for(const r of state.regions){
-  const p=element("polygon",{
-   points:r.points.map(p=>p.join(",")).join(" "),
-   fill:r.colour,
-   class:"land"+(r.id===selected?" selected":"")+
-    (r.canon==="Canon locked"?" locked":"")
-  },$("lands"));
-  p.dataset.region=r.id;
-  if(!r.bridge){
-   const [x,y]=centre(r.points);
-   const t=element("text",{x,y,class:"maplabel"},$("lands"));
-   t.textContent=r.name;
-  }
-  if(r.id===selected&&mode==="reshape"&&r.canon!=="Canon locked"){
-   r.points.forEach((p,i)=>{
-    const h=element("circle",{cx:p[0],cy:p[1],r:7,class:"handle"},$("handles"));
-    h.dataset.vertex=i;
-   });
-  }
- }
- if(draft.length){
-  element("polyline",{
-   points:draft.map(p=>p.join(",")).join(" "),
-   fill:"none",stroke:"#fff","stroke-width":3
-  },$("handles"));
-  draft.forEach(p=>element("circle",{cx:p[0],cy:p[1],r:5,fill:"#fff"},$("handles")));
- }
- $("canvas").setAttribute("viewBox",view.join(" "));
- $("undo").disabled=!past.length;
- $("redo").disabled=!future.length;
-}
-function inspect(){
- const r=region();
- $("projectName").value=state.project;
- $("era").value=state.era;
- $("opacity").value=state.opacity;
- $("regionName").value=r?.name||"";
- $("category").value=r?.category||"Realm";
- $("canon").value=r?.canon||"Draft";
- $("colour").value=r?.colour||"#b7c3aa";
- $("lore").value=r?.lore||"";
- $("characters").value=r?.characters||"";
-}
-function changed(){save();render();inspect()}
-function setMode(m){
- mode=m;connecting=null;draft=[];
- document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===m));
- render();say("Mode: "+m);
-}
-function point(e){
- const p=$("canvas").createSVGPoint();
- p.x=e.clientX;p.y=e.clientY;
- const q=p.matrixTransform($("canvas").getScreenCTM().inverse());
- return [q.x,q.y];
-}
-function editable(r){
- if(!r){say("Select a region first.");return false}
- if(r.canon==="Canon locked"){say("This region is canon locked.");return false}
- return true;
-}
-function newRegion(points){
- return {id:id(),name:"Unnamed region",points,
- colour:"#b7c3aa",category:"Realm",canon:"Draft",
- lore:"",characters:""};
-}
-function nearest(a,b){
- let best={distance:Infinity};
- for(const p of a.points)for(const q of b.points){
-  const distance=Math.hypot(p[0]-q[0],p[1]-q[1]);
-  if(distance<best.distance)best={p,q,distance};
- }
- return best;
-}
-function bridge(a,b){
- if(!editable(a)||!editable(b)||a.id===b.id)return;
- if(state.regions.some(r=>r.bridge?.includes(a.id)&&r.bridge?.includes(b.id))){
-  say("These regions already have a bridge.");return;
- }
- const {p,q,distance}=nearest(a,b);
- if(distance<0.01){say("The selected coast points already touch.");return}
- checkpoint();
- const dx=(q[0]-p[0])/distance,dy=(q[1]-p[1])/distance;
- const w=Math.max(10,Math.min(35,distance*.18));
- const r=newRegion([
- [p[0]-dx*w-dy*w,p[1]-dy*w+dx*w],
- [q[0]+dx*w-dy*w,q[1]+dy*w+dx*w],
- [q[0]+dx*w+dy*w,q[1]+dy*w-dx*w],
- [p[0]-dx*w+dy*w,p[1]-dy*w-dx*w]
- ]);
- r.name="Land bridge";
- r.bridge=[a.id,b.id];r.colour=a.colour;
- state.regions.unshift(r);selected=r.id;
- changed();say("Land bridge created.");
-}
-$("canvas").addEventListener("pointerdown",e=>{
- if(drag||e.button>0)return;
- const p=point(e);
- const target=state.regions.find(r=>r.id===e.target.dataset.region);
- if(connecting){
-  const a=state.regions.find(r=>r.id===connecting);
-  connecting=null;
-  if(a&&target)bridge(a,target);
-  else say("Connection cancelled.");
-  return;
- }
- if(mode==="draw"){
-  draft.push(p);render();return;
- }
- if(mode==="pan"){
-  drag={kind:"pan",screen:[e.clientX,e.clientY],view:[...view],pointer:e.pointerId};
- }else if(mode==="reshape"&&e.target.dataset.vertex!==undefined){
-  const r=region();if(!editable(r))return;
-  checkpoint();
-  drag={kind:"vertex",r,i:+e.target.dataset.vertex,pointer:e.pointerId};
- }else if(target){
-  selected=target.id;inspect();render();
-  if(mode==="move"&&editable(target)){
-   checkpoint();
-   drag={kind:"move",r:target,start:p,points:clone(target.points),pointer:e.pointerId};
-  }
- }else{selected=null;inspect();render()}
- if(drag)$("canvas").setPointerCapture(e.pointerId);
-});
-$("canvas").addEventListener("pointermove",e=>{
- if(!drag||drag.pointer!==e.pointerId)return;
- const p=point(e);
- if(drag.kind==="move"){
-  drag.r.points=drag.points.map(q=>[
-   q[0]+p[0]-drag.start[0],
-   q[1]+p[1]-drag.start[1]
-  ]);
- }else if(drag.kind==="vertex"){
-  drag.r.points[drag.i]=p;
- }else{
-  const scale=Math.min($("canvas").clientWidth/view[2],$("canvas").clientHeight/view[3]);
-  view[0]=drag.view[0]-(e.clientX-drag.screen[0])/scale;
-  view[1]=drag.view[1]-(e.clientY-drag.screen[1])/scale;
- }
- render();
-});
-function endDrag(e){
- if(!drag||drag.pointer!==e.pointerId)return;
- const d=drag;drag=null;save();
- if(d.kind==="move"&&$("snap").checked&&!d.r.bridge){
-  const candidates=state.regions.filter(r=>r.id!==d.r.id&&!r.bridge&&r.canon!=="Canon locked");
-  candidates.sort((a,b)=>nearest(d.r,a).distance-nearest(d.r,b).distance);
-  const b=candidates[0];
-  if(b&&nearest(d.r,b).distance<65&&confirm("Connect "+d.r.name+" and "+b.name+" with a land bridge?"))bridge(d.r,b);
- }
-}
-$("canvas").addEventListener("pointerup",endDrag);
-$("canvas").addEventListener("pointercancel",endDrag);
-document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
-$("finish").onclick=()=>{
- if(draft.length<3){say("Tap at least three coastline points.");return}
- checkpoint();
- const r=newRegion(clone(draft));state.regions.push(r);selected=r.id;
- setMode("move");changed();
-};
-function transform(angle,scale){
- const r=region();if(!editable(r))return;
- checkpoint();
- const [x,y]=centre(r.points),a=angle*Math.PI/180;
- r.points=r.points.map(p=>{
-  const dx=(p[0]-x)*scale,dy=(p[1]-y)*scale;
-  return [x+dx*Math.cos(a)-dy*Math.sin(a),y+dx*Math.sin(a)+dy*Math.cos(a)];
- });
- changed();
-}
-$("rotateL").onclick=()=>transform(-15,1);
-$("rotateR").onclick=()=>transform(15,1);
-$("smaller").onclick=()=>transform(0,.9);
-$("larger").onclick=()=>transform(0,1.1);
-$("duplicate").onclick=()=>{
- const r=region();if(!r)return;
- checkpoint();const n=clone(r);
- n.id=id();n.name+=" copy";n.canon="Draft";delete n.bridge;
- n.points=n.points.map(p=>[p[0]+35,p[1]+35]);
- state.regions.push(n);selected=n.id;changed();
-};
-$("remove").onclick=()=>{
- const r=region();if(!editable(r))return;
- if(!confirm("Delete "+r.name+"?"))return;
- checkpoint();
- state.regions=state.regions.filter(x=>x.id!==r.id&&!x.bridge?.includes(r.id));
- selected=null;changed();
-};
-$("connect").onclick=()=>{
- if(!editable(region()))return;
- connecting=selected;say("Tap the second region to connect.");
-};
-$("disconnect").onclick=()=>{
- const r=region();if(!editable(r))return;
- checkpoint();
- state.regions=state.regions.filter(x=>!(x.canon!=="Canon locked"&&(x.bridge?.includes(r.id)||(r.bridge&&x.id===r.id))));
- selected=null;changed();say("Unlocked land bridges removed.");
-};
-$("apply").onclick=()=>{
- const r=region();if(!r)return;
- checkpoint();
- r.name=$("regionName").value||"Unnamed region";
- r.category=$("category").value;
- r.canon=$("canon").value;
- r.colour=$("colour").value;
- r.lore=$("lore").value;
- r.characters=$("characters").value;
- changed();
-};
-$("projectName").onchange=()=>{checkpoint();state.project=$("projectName").value;changed()};
-$("era").onchange=()=>{checkpoint();state.era=$("era").value;changed()};
-$("undo").onclick=()=>{
- if(!past.length)return;
- future.push(clone(state));state=past.pop();selected=null;changed();
-};
-$("redo").onclick=()=>{
- if(!future.length)return;
- past.push(clone(state));state=future.pop();selected=null;changed();
-};
-function zoom(f){
- const x=view[0]+view[2]/2,y=view[1]+view[3]/2;
- view[2]=Math.max(100,Math.min(12000,view[2]*f));
- view[3]=view[2]*.625;
- view[0]=x-view[2]/2;view[1]=y-view[3]/2;render();
-}
-$("zoomIn").onclick=()=>zoom(.8);
-$("zoomOut").onclick=()=>zoom(1.25);
-$("fit").onclick=()=>{
- const pts=state.regions.flatMap(r=>r.points);
- if(!pts.length)view=[0,0,1600,1000];
- else{
-  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
-  const l=Math.min(...xs),t=Math.min(...ys),r=Math.max(...xs),b=Math.max(...ys);
-  const w=Math.max(100,r-l,(b-t)/.625)*1.2;
-  view=[(l+r-w)/2,(t+b-w*.625)/2,w,w*.625];
- }
- render();
-};
-$("loadReference").onclick=()=>$("imageFile").click();
-$("imageFile").onchange=e=>{
- const f=e.target.files[0];if(!f)return;
- const reader=new FileReader();
- reader.onload=()=>{
-  const img=new Image();
-  img.onload=()=>{
-   const c=document.createElement("canvas");
-   const s=Math.min(1,1800/Math.max(img.width,img.height));
-   c.width=Math.max(1,Math.round(img.width*s));
-   c.height=Math.max(1,Math.round(img.height*s));
-   c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-   checkpoint();state.reference=c.toDataURL("image/jpeg",.85);
-   state.referenceVisible=true;changed();
+
+function seeded(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (1664525 * s + 1013904223) >>> 0;
+    return s / 4294967296;
   };
-  img.src=reader.result;
- };
- reader.readAsDataURL(f);
+}
+
+function bounds(points) {
+  const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
+  return {
+    minX: Math.min(...xs), maxX: Math.max(...xs),
+    minY: Math.min(...ys), maxY: Math.max(...ys),
+    w: Math.max(...xs) - Math.min(...xs),
+    h: Math.max(...ys) - Math.min(...ys)
+  };
+}
+
+function centre(points) {
+  return [
+    points.reduce((s,p)=>s+p[0],0)/points.length,
+    points.reduce((s,p)=>s+p[1],0)/points.length
+  ];
+}
+
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch(e) {
+    say("Autosave unavailable or storage full. Export a backup.");
+  }
+}
+
+function checkpoint() {
+  past.push(clone(state));
+  if (past.length > 30) past.shift();
+  future = [];
+}
+
+function element(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k,v] of Object.entries(attrs)) e.setAttribute(k,v);
+  parent.append(e);
+  return e;
+}
+
+function normaliseRegion(r) {
+  if (!r.basePoints || !r.basePoints.length) r.basePoints = clone(r.points || []);
+  if (typeof r.shapeSeed !== "number") r.shapeSeed = randInt();
+  if (typeof r.roughness !== "number") r.roughness = 38;
+  if (typeof r.detail !== "number") r.detail = 45;
+  if (typeof r.smoothness !== "number") r.smoothness = 58;
+  if (!r.category) r.category = "Realm";
+  if (!r.canon) r.canon = "Draft";
+  if (!r.colour) r.colour = "#c7d0b2";
+  if (!r.lore) r.lore = "";
+  if (!r.characters) r.characters = "";
+}
+
+function render() {
+  $("lands").replaceChildren();
+  $("handles").replaceChildren();
+
+  $("reference").setAttribute("href", state.reference || "");
+  $("reference").setAttribute("opacity", state.opacity / 100);
+  $("reference").style.display = state.referenceVisible ? "" : "none";
+
+  for (const r of state.regions) {
+    normaliseRegion(r);
+
+    const poly = element("polygon", {
+      points: r.points.map(p => p.join(",")).join(" "),
+      fill: r.colour,
+      class: "land" + (r.id === selected ? " selected" : "") + (r.canon === "Canon locked" ? " locked" : "")
+    }, $("lands"));
+    poly.dataset.region = r.id;
+
+    if (!r.bridge && r.points.length) {
+      const [x,y] = centre(r.points);
+      const t = element("text", {x, y, class:"maplabel"}, $("lands"));
+      t.textContent = r.name || "Unnamed";
+    }
+
+    if (r.id === selected && mode === "reshape" && r.canon !== "Canon locked") {
+      const step = Math.max(1, Math.ceil(r.points.length / 80));
+      r.points.forEach((p,i) => {
+        if (i % step) return;
+        const h = element("circle", {cx:p[0], cy:p[1], r:7, class:"handle"}, $("handles"));
+        h.dataset.vertex = i;
+      });
+    }
+  }
+
+  if (draft.length) {
+    element("polyline", {
+      points: draft.map(p => p.join(",")).join(" "),
+      fill: "none",
+      stroke: "#ffffff",
+      "stroke-width": 3
+    }, $("handles"));
+    draft.forEach(p => element("circle", {cx:p[0], cy:p[1], r:5, fill:"#fff"}, $("handles")));
+  }
+
+  $("canvas").setAttribute("viewBox", view.join(" "));
+  $("undo").disabled = !past.length;
+  $("redo").disabled = !future.length;
+}
+
+function inspect() {
+  const r = region();
+
+  $("projectName").value = state.project;
+  $("era").value = state.era;
+  $("opacity").value = state.opacity;
+
+  $("regionName").value = r?.name || "";
+  $("category").value = r?.category || "Realm";
+  $("canon").value = r?.canon || "Draft";
+  $("colour").value = r?.colour || "#c7d0b2";
+  $("lore").value = r?.lore || "";
+  $("characters").value = r?.characters || "";
+  $("roughness").value = r?.roughness ?? 38;
+  $("detail").value = r?.detail ?? 45;
+  $("smoothness").value = r?.smoothness ?? 58;
+}
+
+function changed() {
+  save();
+  render();
+  inspect();
+}
+
+function setMode(m) {
+  mode = m;
+  connecting = null;
+  draft = [];
+  document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("active", b.dataset.mode === m));
+  render();
+  say("Mode: " + m);
+}
+
+function point(e) {
+  const p = $("canvas").createSVGPoint();
+  p.x = e.clientX;
+  p.y = e.clientY;
+  const q = p.matrixTransform($("canvas").getScreenCTM().inverse());
+  return [q.x, q.y];
+}
+
+function editable(r) {
+  if (!r) { say("Select a region first."); return false; }
+  if (r.canon === "Canon locked") { say("This region is canon locked."); return false; }
+  return true;
+}
+
+function newRegion(points) {
+  return {
+    id: id(),
+    name: "Unnamed region",
+    points: clone(points),
+    basePoints: clone(points),
+    colour: "#c7d0b2",
+    category: "Realm",
+    canon: "Draft",
+    lore: "",
+    characters: "",
+    shapeSeed: randInt(),
+    roughness: 38,
+    detail: 45,
+    smoothness: 58
+  };
+}
+
+function nearest(a,b) {
+  let best = {distance: Infinity};
+  for (const p of a.points) for (const q of b.points) {
+    const distance = Math.hypot(p[0]-q[0], p[1]-q[1]);
+    if (distance < best.distance) best = {p,q,distance};
+  }
+  return best;
+}
+
+function bridge(a,b) {
+  if (!editable(a) || !editable(b) || a.id === b.id) return;
+  if (state.regions.some(r => r.bridge?.includes(a.id) && r.bridge?.includes(b.id))) {
+    say("These regions already have a bridge.");
+    return;
+  }
+  const {p,q,distance} = nearest(a,b);
+  if (!p || !q) return;
+  const dx = (q[0]-p[0]) / Math.max(distance, 1);
+  const dy = (q[1]-p[1]) / Math.max(distance, 1);
+  const w = Math.max(10, Math.min(35, distance * 0.18));
+  checkpoint();
+  const r = newRegion([
+    [p[0]-dx*w-dy*w, p[1]-dy*w+dx*w],
+    [q[0]+dx*w-dy*w, q[1]+dy*w+dx*w],
+    [q[0]+dx*w+dy*w, q[1]+dy*w-dx*w],
+    [p[0]-dx*w+dy*w, p[1]-dy*w-dx*w]
+  ]);
+  r.name = "Land bridge";
+  r.bridge = [a.id, b.id];
+  r.colour = a.colour;
+  state.regions.unshift(r);
+  selected = r.id;
+  changed();
+  say("Land bridge created.");
+}
+
+function densify(points, detail) {
+  const out = [];
+  const target = Math.max(12, 90 - detail * 0.7);
+  for (let i=0;i<points.length;i++) {
+    const p = points[i];
+    const q = points[(i+1)%points.length];
+    const len = Math.hypot(q[0]-p[0], q[1]-p[1]);
+    const segs = Math.max(1, Math.round(len / target));
+    for (let j=0;j<segs;j++) {
+      const t = j / segs;
+      out.push([p[0] + (q[0]-p[0])*t, p[1] + (q[1]-p[1])*t]);
+    }
+  }
+  return out;
+}
+
+function chaikin(points, iterations) {
+  let pts = clone(points);
+  for (let k=0;k<iterations;k++) {
+    const next = [];
+    for (let i=0;i<pts.length;i++) {
+      const p = pts[i];
+      const q = pts[(i+1)%pts.length];
+      next.push([0.75*p[0] + 0.25*q[0], 0.75*p[1] + 0.25*q[1]]);
+      next.push([0.25*p[0] + 0.75*q[0], 0.25*p[1] + 0.75*q[1]]);
+    }
+    pts = next;
+  }
+  return pts;
+}
+
+function organicify(r, reroll=false) {
+  if (!editable(r)) return;
+  normaliseRegion(r);
+  if (!r.basePoints || r.basePoints.length < 3) return;
+
+  if (reroll) r.shapeSeed = randInt();
+
+  const rand = seeded(r.shapeSeed || 1);
+  const base = clone(r.basePoints);
+  const box = bounds(base);
+  const size = Math.max(15, Math.min(box.w, box.h) || Math.max(box.w, box.h) || 80);
+  let pts = densify(base, r.detail ?? 45);
+  const c = centre(base);
+  const amp = (r.roughness ?? 38) / 100 * size * 0.18;
+  const tangentAmp = amp * 0.35;
+
+  pts = pts.map(p => {
+    let dx = p[0] - c[0], dy = p[1] - c[1];
+    let len = Math.hypot(dx,dy) || 1;
+    dx /= len; dy /= len;
+    const tx = -dy, ty = dx;
+
+    const radial = (rand() * 2 - 1) * amp * (0.45 + rand()*0.85);
+    const tangential = (rand() * 2 - 1) * tangentAmp * (0.3 + rand()*0.7);
+
+    return [
+      p[0] + dx * radial + tx * tangential,
+      p[1] + dy * radial + ty * tangential
+    ];
+  });
+
+  const smoothIterations = Math.max(1, Math.min(5, Math.round((r.smoothness ?? 58) / 20)));
+  pts = chaikin(pts, smoothIterations);
+
+  r.points = pts;
+}
+
+function applySlidersToRegion(r) {
+  if (!r) return;
+  r.roughness = +$("roughness").value;
+  r.detail = +$("detail").value;
+  r.smoothness = +$("smoothness").value;
+}
+
+$("canvas").addEventListener("pointerdown", e => {
+  if (drag || e.button > 0) return;
+  const p = point(e);
+  const target = state.regions.find(r => r.id === e.target.dataset.region);
+
+  if (connecting) {
+    const a = state.regions.find(r => r.id === connecting);
+    connecting = null;
+    if (a && target) bridge(a, target);
+    else say("Connection cancelled.");
+    return;
+  }
+
+  if (mode === "draw") {
+    draft.push(p);
+    render();
+    return;
+  }
+
+  if (mode === "pan") {
+    drag = {kind:"pan", screen:[e.clientX, e.clientY], view:[...view], pointer:e.pointerId};
+  } else if (mode === "reshape" && e.target.dataset.vertex !== undefined) {
+    const r = region();
+    if (!editable(r)) return;
+    checkpoint();
+    drag = {kind:"vertex", r, i:+e.target.dataset.vertex, pointer:e.pointerId};
+  } else if (target) {
+    selected = target.id;
+    inspect();
+    render();
+
+    if (mode === "move" && editable(target)) {
+      checkpoint();
+      drag = {
+        kind:"move",
+        r:target,
+        start:p,
+        points:clone(target.points),
+        basePoints:clone(target.basePoints || target.points),
+        pointer:e.pointerId
+      };
+    }
+  } else {
+    selected = null;
+    inspect();
+    render();
+  }
+
+  if (drag) $("canvas").setPointerCapture(e.pointerId);
+});
+
+$("canvas").addEventListener("pointermove", e => {
+  if (!drag || drag.pointer !== e.pointerId) return;
+  const p = point(e);
+
+  if (drag.kind === "move") {
+    drag.r.points = drag.points.map(q => [q[0] + p[0] - drag.start[0], q[1] + p[1] - drag.start[1]]);
+    drag.r.basePoints = drag.basePoints.map(q => [q[0] + p[0] - drag.start[0], q[1] + p[1] - drag.start[1]]);
+  } else if (drag.kind === "vertex") {
+    drag.r.points[drag.i] = p;
+  } else {
+    const scale = Math.min($("canvas").clientWidth / view[2], $("canvas").clientHeight / view[3]);
+    view[0] = drag.view[0] - (e.clientX - drag.screen[0]) / scale;
+    view[1] = drag.view[1] - (e.clientY - drag.screen[1]) / scale;
+  }
+
+  render();
+});
+
+function endDrag(e) {
+  if (!drag || drag.pointer !== e.pointerId) return;
+  const d = drag;
+  drag = null;
+
+  if (d.kind === "vertex") {
+    d.r.basePoints = clone(d.r.points);
+  }
+
+  save();
+
+  if (d.kind === "move" && $("snap").checked && !d.r.bridge) {
+    const candidates = state.regions.filter(r => r.id !== d.r.id && !r.bridge && r.canon !== "Canon locked");
+    candidates.sort((a,b)=>nearest(d.r,a).distance - nearest(d.r,b).distance);
+    const b = candidates[0];
+    if (b && nearest(d.r,b).distance < 65 && confirm("Connect " + d.r.name + " and " + b.name + " with a land bridge?")) {
+      bridge(d.r,b);
+    }
+  }
+}
+
+$("canvas").addEventListener("pointerup", endDrag);
+$("canvas").addEventListener("pointercancel", endDrag);
+
+document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => setMode(b.dataset.mode));
+
+$("finish").onclick = () => {
+  if (draft.length < 3) { say("Tap at least three coastline points."); return; }
+  checkpoint();
+  const r = newRegion(clone(draft));
+  state.regions.push(r);
+  selected = r.id;
+  setMode("move");
+  changed();
 };
-$("toggleReference").onclick=()=>{checkpoint();state.referenceVisible=!state.referenceVisible;changed()};
-$("opacity").oninput=()=>{state.opacity=+$("opacity").value;render();save()};
-$("export").onclick=()=>{
- const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
- const url=URL.createObjectURL(blob);
- const a=document.createElement("a");a.href=url;a.download="Auralis-project.json";a.click();
- setTimeout(()=>URL.revokeObjectURL(url),1000);
+
+function applyTransformToPoints(points, angle, scale) {
+  const [x,y] = centre(points);
+  const a = angle * Math.PI / 180;
+  return points.map(p => {
+    const dx = (p[0]-x) * scale;
+    const dy = (p[1]-y) * scale;
+    return [x + dx*Math.cos(a) - dy*Math.sin(a), y + dx*Math.sin(a) + dy*Math.cos(a)];
+  });
+}
+
+function transform(angle, scale) {
+  const r = region();
+  if (!editable(r)) return;
+  checkpoint();
+  r.points = applyTransformToPoints(r.points, angle, scale);
+  r.basePoints = applyTransformToPoints(r.basePoints || r.points, angle, scale);
+  changed();
+}
+
+$("rotateL").onclick = () => transform(-15,1);
+$("rotateR").onclick = () => transform(15,1);
+$("smaller").onclick = () => transform(0,.9);
+$("larger").onclick = () => transform(0,1.1);
+
+$("duplicate").onclick = () => {
+  const r = region();
+  if (!r) return;
+  checkpoint();
+  const n = clone(r);
+  n.id = id();
+  n.name += " copy";
+  n.canon = "Draft";
+  delete n.bridge;
+  n.points = n.points.map(p => [p[0]+35,p[1]+35]);
+  n.basePoints = n.basePoints.map(p => [p[0]+35,p[1]+35]);
+  n.shapeSeed = randInt();
+  state.regions.push(n);
+  selected = n.id;
+  changed();
 };
-$("import").onclick=()=>$("projectFile").click();
-$("projectFile").onchange=async e=>{
- try{
-  const x=JSON.parse(await e.target.files[0].text());
-  if(x.version!==1||!Array.isArray(x.regions)||!x.regions.every(r=>
-   typeof r.id==="string"&&typeof r.name==="string"&&
-   /^#[0-9a-f]{6}$/i.test(r.colour)&&Array.isArray(r.points)&&
-   r.points.length>=3&&r.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))
-  ))throw Error("Invalid project");
-  if(!confirm("Replace the current workspace with this backup?"))return;
-  checkpoint();state={...fresh(),...x};
-  if(!/^data:image\/(jpeg|png|webp);base64,/.test(state.reference))state.reference="";
-  selected=null;changed();
- }catch(err){say("Could not restore this project file.")}
+
+$("remove").onclick = () => {
+  const r = region();
+  if (!editable(r)) return;
+  if (!confirm("Delete " + r.name + "?")) return;
+  checkpoint();
+  state.regions = state.regions.filter(x => !(x.id === r.id || x.bridge?.includes(r.id)));
+  selected = null;
+  changed();
 };
-$("suggest").onclick=()=>{
- const pick=a=>a[Math.floor(Math.random()*a.length)];
- const first=["Ael","Ossa","Caer","Il","Vareth","Esh","Tor","Raev","Yl","Mer","Kha","Nhar"];
- const last=["aryn","avyr","eth","oris","athen","eris","avar","enym","aeran","ythis"];
- const common=["Mill","Alder","Stone","West","Bright","Three","Copper","Long","New"];
- const suffix=["Ford","Crossing","Bridge","Field","Bank","Market","End","Quay","Hill"];
- const type=$("nameType").value;
- let name=type==="Ancient"?pick(first)+pick(last):
- type==="Hybrid"?pick(first)+pick(last)+" "+pick(suffix):
- pick(common)+pick(suffix).toLowerCase();
- $("regionName").value=name;
- say("Name suggestion only — not established canon.");
+
+$("connect").onclick = () => {
+  if (!editable(region())) return;
+  connecting = selected;
+  say("Tap the second region to connect.");
 };
-$("panel").onclick=()=>$("inspector").classList.toggle("hidden");
-$("back").onclick=()=>location.href="./";
-inspect();render();
+
+$("disconnect").onclick = () => {
+  const r = region();
+  if (!editable(r)) return;
+  checkpoint();
+  state.regions = state.regions.filter(x => !(x.bridge && x.bridge.includes(r.id)));
+  selected = null;
+  changed();
+  say("Unlocked land bridges removed.");
+};
+
+$("apply").onclick = () => {
+  const r = region();
+  if (!r) return;
+  checkpoint();
+  r.name = $("regionName").value || "Unnamed region";
+  r.category = $("category").value;
+  r.canon = $("canon").value;
+  r.colour = $("colour").value;
+  r.lore = $("lore").value;
+  r.characters = $("characters").value;
+  applySlidersToRegion(r);
+  changed();
+};
+
+$("organic").onclick = () => {
+  const r = region();
+  if (!editable(r)) return;
+  checkpoint();
+  applySlidersToRegion(r);
+  organicify(r, false);
+  changed();
+  say("Coastline made more organic.");
+};
+
+$("reroll").onclick = () => {
+  const r = region();
+  if (!editable(r)) return;
+  checkpoint();
+  applySlidersToRegion(r);
+  organicify(r, true);
+  changed();
+  say("Coastline re-randomised from your base shape.");
+};
+
+$("useCurrent").onclick = () => {
+  const r = region();
+  if (!editable(r)) return;
+  checkpoint();
+  r.basePoints = clone(r.points);
+  changed();
+  say("Current coastline saved as the new base shape.");
+};
+
+$("resetBase").onclick = () => {
+  const r = region();
+  if (!editable(r)) return;
+  checkpoint();
+  r.points = clone(r.basePoints || r.points);
+  changed();
+  say("Restored the original base shape.");
+};
+
+$("projectName").onchange = () => { checkpoint(); state.project = $("projectName").value; changed(); };
+$("era").onchange = () => { checkpoint(); state.era = $("era").value; changed(); };
+
+$("undo").onclick = () => {
+  if (!past.length) return;
+  future.push(clone(state));
+  state = past.pop();
+  selected = null;
+  changed();
+};
+
+$("redo").onclick = () => {
+  if (!future.length) return;
+  past.push(clone(state));
+  state = future.pop();
+  selected = null;
+  changed();
+};
+
+function zoom(f) {
+  const x = view[0] + view[2]/2;
+  const y = view[1] + view[3]/2;
+  view[2] = Math.max(100, Math.min(12000, view[2] * f));
+  view[3] = view[2] * 0.625;
+  view[0] = x - view[2]/2;
+  view[1] = y - view[3]/2;
+  render();
+}
+
+$("zoomIn").onclick = () => zoom(0.8);
+$("zoomOut").onclick = () => zoom(1.25);
+
+$("fit").onclick = () => {
+  const pts = state.regions.flatMap(r => r.points || []);
+  if (!pts.length) {
+    view = [0,0,1600,1000];
+  } else {
+    const box = bounds(pts);
+    const w = Math.max(100, box.w, box.h / 0.625) * 1.2;
+    view = [(box.minX + box.maxX - w)/2, (box.minY + box.maxY - w*0.625)/2, w, w*0.625];
+  }
+  render();
+};
+
+$("loadReference").onclick = () => $("imageFile").click();
+
+$("imageFile").onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      const s = Math.min(1, 1800 / Math.max(img.width, img.height));
+      c.width = Math.max(1, Math.round(img.width * s));
+      c.height = Math.max(1, Math.round(img.height * s));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      checkpoint();
+      state.reference = c.toDataURL("image/jpeg", 0.85);
+      state.referenceVisible = true;
+      changed();
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(f);
+};
+
+$("toggleReference").onclick = () => {
+  checkpoint();
+  state.referenceVisible = !state.referenceVisible;
+  changed();
+};
+
+$("opacity").oninput = () => {
+  state.opacity = +$("opacity").value;
+  render();
+  save();
+};
+
+$("export").onclick = () => {
+  const blob = new Blob([JSON.stringify(state,null,2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "Auralis-project.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+$("import").onclick = () => $("projectFile").click();
+
+$("projectFile").onchange = async e => {
+  try {
+    const x = JSON.parse(await e.target.files[0].text());
+    if (!x || !Array.isArray(x.regions)) throw Error("Invalid project");
+    if (!confirm("Replace the current workspace with this backup?")) return;
+    checkpoint();
+    state = {...fresh(), ...x};
+    state.regions.forEach(normaliseRegion);
+    if (!/^data:image\/(jpeg|png|webp);base64,/.test(state.reference || "")) state.reference = "";
+    selected = null;
+    changed();
+  } catch(err) {
+    say("Could not restore this project file.");
+  }
+};
+
+$("suggest").onclick = () => {
+  const pick = a => a[Math.floor(Math.random()*a.length)];
+  const first = ["Ael","Ossa","Caer","Il","Vareth","Esh","Tor","Raev","Yl","Mer","Kha","Nhar"];
+  const last = ["aryn","avyr","eth","oris","athen","eris","avar","enym","aeran","ythis"];
+  const common = ["Mill","Alder","Stone","West","Bright","Three","Copper","Long","New"];
+  const suffix = ["Ford","Crossing","Bridge","Field","Bank","Market","End","Quay","Hill"];
+  const type = $("nameType").value;
+  let name =
+    type === "Ancient" ? pick(first)+pick(last) :
+    type === "Hybrid" ? pick(first)+pick(last)+" "+pick(suffix) :
+    pick(common)+pick(suffix).toLowerCase();
+  $("regionName").value = name;
+  say("Name suggestion only — not established canon.");
+};
+
+$("panel").onclick = () => $("inspector").classList.toggle("hidden");
+$("back").onclick = () => location.href = "./";
+
+state.regions.forEach(normaliseRegion);
+inspect();
+render();
 </script>
 </body>
 </html>
