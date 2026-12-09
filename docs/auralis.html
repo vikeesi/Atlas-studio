@@ -89,6 +89,7 @@ footer button {
 <header>
 <strong>ATLAS STUDIO / AURALIS</strong>
 <button id="back">Generator</button>
+<button id="sendGenerator">Send to Generator</button>
 <button id="panel">Inspector</button>
 <button id="undo">Undo</button>
 <button id="redo">Redo</button>
@@ -905,6 +906,35 @@ $("suggest").onclick = () => {
 };
 
 $("panel").onclick = () => $("inspector").classList.toggle("hidden");
+$("sendGenerator").onclick = () => {
+  if (!state.regions.length) {
+    say("Draw a landmass first.");
+    return;
+  }
+
+  let regions = state.regions;
+
+  if (region() && confirm(
+    "Transfer only the selected region? " +
+    "Choose Cancel to transfer the entire world instead."
+  )) {
+    regions = [region()];
+  }
+
+  try {
+    save();
+
+    sessionStorage.setItem(
+      "atlas-transfer",
+      JSON.stringify(regions.map(r => r.points))
+    );
+
+    location.href = "./";
+  } catch (error) {
+    say("Transfer failed. Export a project backup.");
+  }
+};
+
 $("back").onclick = () => location.href = "./";
 
 state.regions.forEach(normaliseRegion);
