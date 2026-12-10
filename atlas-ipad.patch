@@ -1,3 +1,1497 @@
+diff --git a/public/atlas-library.js b/public/atlas-library.js
+new file mode 100644
+index 00000000..2e2dfa9f
+--- /dev/null
++++ b/public/atlas-library.js
+@@ -0,0 +1,252 @@
++
++(() => {
++  const key = "atlas-landmass-library-v1";
++
++  function read() {
++    try {
++      return JSON.parse(localStorage.getItem(key) || "[]");
++    } catch {
++      return [];
++    }
++  }
++
++  function write(items) {
++    localStorage.setItem(key, JSON.stringify(items));
++  }
++
++  function save(name, polygons) {
++    const items = read();
++    items.push({
++      id: Date.now().toString(36) +
++        Math.random().toString(36).slice(2),
++      name,
++      polygons
++    });
++    write(items);
++  }
++
++  function all() {
++    const items = read();
++
++    // Include previously saved Auralis regions.
++    try {
++      const raw =
++        localStorage.getItem("atlas-auralis-v2") ||
++        localStorage.getItem("atlas-auralis-v1");
++
++      const project = JSON.parse(raw || "{}");
++
++      for (const r of project.regions || []) {
++        if (!r.bridge && r.points?.length >= 3) {
++          items.push({
++            id: "auralis-" + r.id,
++            name: r.name || "Unnamed realm",
++            polygons: [r.points],
++            source: "Auralis"
++          });
++        }
++      }
++    } catch {}
++
++    return items;
++  }
++
++  function open(place) {
++    const existing =
++      document.getElementById("atlasLibrary");
++
++    if (existing) {
++      existing.remove();
++      return;
++    }
++
++    const panel = document.createElement("section");
++    panel.id = "atlasLibrary";
++    panel.style.cssText = `
++      position:fixed;
++      left:12px;
++      bottom:86px;
++      width:min(340px,42vw);
++      max-height:calc(100dvh - 120px);
++      overflow:auto;
++      background:#253441;
++      color:#edf2f6;
++      border-radius:12px;
++      padding:14px;
++      box-shadow:0 8px 30px #0006;
++      z-index:100000;
++      font:14px system-ui,sans-serif;
++    `;
++
++    const heading = document.createElement("h2");
++    heading.textContent = "Landmass Library";
++    panel.append(heading);
++
++    const close = document.createElement("button");
++    close.textContent = "Close";
++    close.onclick = () => panel.remove();
++    panel.append(close);
++
++    const search = document.createElement("input");
++    search.placeholder = "Search saved islands";
++    search.style.cssText =
++      "width:100%;padding:10px;margin:10px 0;";
++
++    panel.append(search);
++
++    const grid = document.createElement("div");
++    grid.style.cssText =
++      "display:grid;grid-template-columns:" +
++      "repeat(2,minmax(0,1fr));gap:10px;";
++
++    panel.append(grid);
++
++    function render() {
++      grid.replaceChildren();
++
++      const items = all().filter(item =>
++        item.name.toLowerCase().includes(
++          search.value.toLowerCase()
++        )
++      );
++
++      for (const item of items) {
++        const card = document.createElement("div");
++        card.style.cssText =
++          "background:#354655;padding:8px;" +
++          "border-radius:8px;min-width:0;";
++
++        const ns = "http://www.w3.org/2000/svg";
++        const svg = document.createElementNS(ns,"svg");
++        svg.setAttribute("viewBox","0 0 140 95");
++        svg.style.cssText =
++          "width:100%;background:#7899b4;" +
++          "border-radius:6px;touch-action:none;" +
++          "cursor:grab;";
++
++        const points = item.polygons.flat();
++
++        if (!points.length) continue;
++
++        const xs = points.map(p => p[0]);
++        const ys = points.map(p => p[1]);
++
++        const l = Math.min(...xs);
++        const r = Math.max(...xs);
++        const t = Math.min(...ys);
++        const b = Math.max(...ys);
++
++        const scale = Math.min(
++          120 / Math.max(1,r-l),
++          75 / Math.max(1,b-t)
++        );
++
++        for (const poly of item.polygons) {
++          const shape =
++            document.createElementNS(ns,"polygon");
++
++          shape.setAttribute("points",
++            poly.map(([x,y]) =>
++              `${70+(x-(l+r)/2)*scale},`+
++              `${47.5+(y-(t+b)/2)*scale}`
++            ).join(" ")
++          );
++
++          shape.setAttribute("fill","#bac8ad");
++          shape.setAttribute("stroke","#e1e8d5");
++          svg.append(shape);
++        }
++
++        let placing = false;
++
++        function beginPlacement() {
++          if (placing) return;
++          placing = true;
++
++          try {
++            sessionStorage.setItem(
++              "atlas-transfer",
++              JSON.stringify(item.polygons)
++            );
++            panel.remove();
++            place();
++          } catch {
++            placing = false;
++            alert("Could not prepare this island.");
++          }
++        }
++
++        svg.addEventListener("pointerdown", e => {
++          e.stopPropagation();
++          svg.setPointerCapture(e.pointerId);
++        });
++
++        svg.addEventListener("pointerup", e => {
++          e.stopPropagation();
++          beginPlacement();
++        });
++
++        card.append(svg);
++
++        const name = document.createElement("div");
++        name.textContent = item.name;
++        name.style.cssText =
++          "margin:8px 0;overflow-wrap:anywhere;";
++        card.append(name);
++
++        const button = document.createElement("button");
++        button.textContent = "Place";
++        button.onclick = beginPlacement;
++        button.style.cssText =
++          "width:100%;min-height:44px;";
++        card.append(button);
++
++        if (!item.source) {
++          const rename =
++            document.createElement("button");
++
++          rename.textContent = "Rename";
++          rename.onclick = () => {
++            const next = prompt("Landmass name",item.name);
++            if (!next?.trim()) return;
++
++            const saved = read();
++            const entry = saved.find(x => x.id === item.id);
++
++            if (entry) {
++              entry.name = next.trim();
++              write(saved);
++              render();
++            }
++          };
++
++          card.append(rename);
++
++          const remove =
++            document.createElement("button");
++
++          remove.textContent = "Delete";
++          remove.onclick = () => {
++            if (!confirm("Delete this library asset?")) return;
++            write(read().filter(x => x.id !== item.id));
++            render();
++          };
++
++          card.append(remove);
++        }
++
++        grid.append(card);
++      }
++
++      if (!items.length) {
++        grid.textContent = "No saved landmasses yet.";
++      }
++    }
++
++    search.oninput = render;
++    document.body.append(panel);
++    render();
++  }
++
++  window.AtlasLibrary = {save,open,all};
++})();
+diff --git a/public/auralis.html b/public/auralis.html
+new file mode 100644
+index 00000000..d0c48ea1
+--- /dev/null
++++ b/public/auralis.html
+@@ -0,0 +1,961 @@
++<!DOCTYPE html>
++<html lang="en-GB">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
++<title>Atlas Studio — Auralis</title>
++<style>
++*{box-sizing:border-box}
++:root{color-scheme:dark;font-family:system-ui,sans-serif}
++body{margin:0;background:#18232e;color:#e5eaf0;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
++header,footer{display:flex;align-items:center;gap:6px;padding:8px;background:#202b37;overflow-x:auto;flex-shrink:0}
++header strong{white-space:nowrap;padding:0 12px}
++button,input,select,textarea{font:inherit;color:inherit;background:#303f4e;border:1px solid #526171;border-radius:8px;padding:10px}
++button{min-height:44px;min-width:44px;white-space:nowrap;cursor:pointer;touch-action:manipulation}
++button.active{background:#657e8f}
++button:disabled{opacity:.45}
++main{display:flex;flex:1;min-height:0;position:relative}
++#stage{flex:1;min-width:0;background:#6f8ea5;overflow:hidden;position:relative}
++svg{width:100%;height:100%;touch-action:none;display:block;background:#6f8ea5}
++aside{width:340px;max-width:88vw;background:#202b37;padding:14px;overflow-y:auto;overscroll-behavior:contain}
++aside input:not([type=checkbox]),aside select,aside textarea{width:100%;margin:5px 0 12px}
++aside label{font-size:13px;color:#bcc9d5;display:block}
++aside h3{margin:16px 0 8px}
++aside textarea{min-height:110px;resize:vertical}
++#status{font-size:12px;padding:5px 12px;color:#bbcbd9;min-height:25px;background:#1b2732}
++.hidden{display:none!important}
++.land{stroke:#efefe7;stroke-width:2;stroke-linejoin:round}
++.land.selected{stroke:#ffffff;stroke-width:4}
++.land.locked{stroke-dasharray:6 4}
++.handle{fill:#fff;stroke:#253747;stroke-width:2}
++.maplabel{font-family:Georgia,serif;fill:#253747;font-size:17px;pointer-events:none;text-anchor:middle}
++.stack{display:flex;gap:8px;flex-wrap:wrap}
++.stack > *{flex:1}
++.small{font-size:12px;color:#aebccc}
++@media(max-width:750px){
++  aside{position:absolute;right:0;top:0;bottom:0;z-index:5;box-shadow:0 0 24px #0008}
++}
++
++/* iPad viewport correction */
++html {
++  width: 100%;
++  height: 100%;
++  overflow: hidden;
++}
++body {
++  position: fixed;
++  inset: 0;
++  width: 100%;
++  height: 100%;
++  max-height: 100dvh;
++  overflow: hidden;
++  display: grid;
++  grid-template-rows: auto minmax(0,1fr) auto auto;
++}
++main {
++  min-height: 0;
++  overflow: hidden;
++}
++#stage {
++  min-height: 0;
++  height: 100%;
++}
++#inspector {
++  min-height: 0;
++  max-height: 100%;
++  overflow-y: auto;
++  -webkit-overflow-scrolling: touch;
++}
++header, footer {
++  min-height: 56px;
++  overflow-x: auto;
++  overflow-y: hidden;
++}
++footer {
++  padding-bottom: max(8px, env(safe-area-inset-bottom));
++}
++footer button {
++  flex-shrink: 0;
++}
++#status {
++  overflow: hidden;
++  white-space: nowrap;
++  text-overflow: ellipsis;
++}
++
++</style>
++</head>
++<body>
++<header>
++<strong>ATLAS STUDIO / AURALIS</strong>
++<button id="saveToLibrary">Save to library</button><button id="back">Generator</button>
++<button id="sendGenerator">Send to Generator</button>
++<button id="panel">Inspector</button>
++<button id="undo">Undo</button>
++<button id="redo">Redo</button>
++<button id="export">Backup</button>
++<button id="import">Restore</button>
++</header>
++
++<main>
++<div id="stage">
++<svg id="canvas" viewBox="0 0 1600 1000">
++<rect x="-10000" y="-10000" width="20000" height="20000" fill="#6f8ea5"/>
++<image id="reference" x="0" y="0" width="1600" height="1000" preserveAspectRatio="xMidYMid meet" pointer-events="none"/>
++<g id="lands"></g>
++<g id="handles"></g>
++</svg>
++</div>
++
++<aside id="inspector">
++<h2>World inspector</h2>
++
++<label>Project name</label>
++<input id="projectName" value="Auralis">
++
++<label>Current era</label>
++<input id="era" value="405 S.E.">
++
++<h3>Reference map</h3>
++<div class="stack">
++  <button id="loadReference">Import image</button>
++  <button id="toggleReference">Show / hide</button>
++</div>
++<label>Reference opacity</label>
++<input id="opacity" type="range" min="0" max="100" value="45">
++
++<h3>Selected geography</h3>
++<label>Name</label>
++<input id="regionName">
++
++<label>Feature type</label>
++<select id="category">
++<option>Realm</option>
++<option>Continent</option>
++<option>Island</option>
++<option>Province</option>
++<option>Ancient territory</option>
++<option>Unexplored region</option>
++</select>
++
++<label>Canon status</label>
++<select id="canon">
++<option>Draft</option>
++<option>Established</option>
++<option>Canon locked</option>
++</select>
++
++<label>Colour</label>
++<input type="color" id="colour" value="#c7d0b2">
++
++<label>History and geography</label>
++<textarea id="lore" placeholder="Regional history, settlements, cultures, ecology..."></textarea>
++
++<label>Associated characters</label>
++<textarea id="characters"></textarea>
++
++<button id="apply">Save details</button>
++
++<h3>Coastline shaping</h3>
++<p class="small">Draw a rough outline, then make it organic and keep re-randomising until it looks right.</p>
++
++<label>Roughness</label>
++<input id="roughness" type="range" min="0" max="100" value="38">
++
++<label>Detail</label>
++<input id="detail" type="range" min="0" max="100" value="45">
++
++<label>Smoothness</label>
++<input id="smoothness" type="range" min="0" max="100" value="58">
++
++<div class="stack">
++  <button id="organic">Organic coast</button>
++  <button id="reroll">Re-roll</button>
++</div>
++<div class="stack">
++  <button id="useCurrent">Use current as base</button>
++  <button id="resetBase">Reset to base</button>
++    <button id="resetOriginal">Restore original</button>
++</div>
++
++<h3>Auralian naming</h3>
++<select id="nameType">
++<option>Ancient</option>
++<option>Hybrid</option>
++<option>Common</option>
++</select>
++<button id="suggest">Suggest name</button>
++
++<h3>Connection tools</h3>
++<label><input type="checkbox" id="snap"> Suggest land bridge when moved near another region</label>
++<div class="stack">
++  <button id="connect">Connect</button>
++  <button id="disconnect">Disconnect</button>
++</div>
++</aside>
++</main>
++
++<div id="status">Draw a region or import a reference map to begin.</div>
++
++<footer>
++<button data-mode="move" class="active">Move</button>
++<button data-mode="draw">Draw</button>
++<button id="finish">Finish shape</button>
++<button data-mode="reshape">Reshape</button>
++<button data-mode="pan">Pan</button>
++<button id="rotateL">Rotate −</button>
++<button id="rotateR">Rotate +</button>
++<button id="smaller">Resize −</button>
++<button id="larger">Resize +</button>
++<button id="duplicate">Duplicate</button>
++<button id="remove">Delete</button>
++<button id="zoomOut">−</button>
++<button id="fit">Fit</button>
++<button id="zoomIn">+</button>
++</footer>
++
++<input type="file" id="imageFile" accept="image/*" hidden>
++<input type="file" id="projectFile" accept=".json,application/json" hidden>
++
++<script src="atlas-library.js"></script><script>
++"use strict";
++
++const $ = id => document.getElementById(id);
++const NS = "http://www.w3.org/2000/svg";
++const KEY = "atlas-auralis-v2";
++const clone = x => JSON.parse(JSON.stringify(x));
++
++const fresh = () => ({
++  version: 2,
++  project: "Auralis",
++  era: "405 S.E.",
++  regions: [],
++  reference: "",
++  opacity: 45,
++  referenceVisible: true
++});
++
++let state = fresh(), selected = null, mode = "move";
++let past = [], future = [], draft = [], drag = null, connecting = null;
++let view = [0, 0, 1600, 1000];
++
++try {
++  const saved = localStorage.getItem(KEY) || localStorage.getItem("atlas-auralis-v1");
++  if (saved) state = {...fresh(), ...JSON.parse(saved)};
++} catch(e) {}
++
++const say = s => $("status").textContent = s;
++const region = () => state.regions.find(r => r.id === selected);
++
++function id() {
++  return Date.now().toString(36) + Math.random().toString(36).slice(2);
++}
++
++function randInt() {
++  return Math.floor(Math.random() * 2147483647);
++}
++
++function seeded(seed) {
++  let s = seed >>> 0;
++  return () => {
++    s = (1664525 * s + 1013904223) >>> 0;
++    return s / 4294967296;
++  };
++}
++
++function bounds(points) {
++  const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
++  return {
++    minX: Math.min(...xs), maxX: Math.max(...xs),
++    minY: Math.min(...ys), maxY: Math.max(...ys),
++    w: Math.max(...xs) - Math.min(...xs),
++    h: Math.max(...ys) - Math.min(...ys)
++  };
++}
++
++function centre(points) {
++  return [
++    points.reduce((s,p)=>s+p[0],0)/points.length,
++    points.reduce((s,p)=>s+p[1],0)/points.length
++  ];
++}
++
++function save() {
++  try {
++    localStorage.setItem(KEY, JSON.stringify(state));
++  } catch(e) {
++    say("Autosave unavailable or storage full. Export a backup.");
++  }
++}
++
++function checkpoint() {
++  past.push(clone(state));
++  if (past.length > 30) past.shift();
++  future = [];
++}
++
++function element(tag, attrs, parent) {
++  const e = document.createElementNS(NS, tag);
++  for (const [k,v] of Object.entries(attrs)) e.setAttribute(k,v);
++  parent.append(e);
++  return e;
++}
++
++function normaliseRegion(r) {
++  if (!r.basePoints || !r.basePoints.length) r.basePoints = clone(r.points || []);
++  if (!r.originalPoints || !r.originalPoints.length)
++    r.originalPoints = clone(r.basePoints);
++
++  if (typeof r.shapeSeed !== "number") r.shapeSeed = randInt();
++  if (typeof r.roughness !== "number") r.roughness = 38;
++  if (typeof r.detail !== "number") r.detail = 45;
++  if (typeof r.smoothness !== "number") r.smoothness = 58;
++  if (!r.category) r.category = "Realm";
++  if (!r.canon) r.canon = "Draft";
++  if (!r.colour) r.colour = "#c7d0b2";
++  if (!r.lore) r.lore = "";
++  if (!r.characters) r.characters = "";
++}
++
++function render() {
++  $("lands").replaceChildren();
++  $("handles").replaceChildren();
++
++  $("reference").setAttribute("href", state.reference || "");
++  $("reference").setAttribute("opacity", state.opacity / 100);
++  $("reference").style.display = state.referenceVisible ? "" : "none";
++
++  for (const r of state.regions) {
++    normaliseRegion(r);
++
++    const poly = element("polygon", {
++      points: r.points.map(p => p.join(",")).join(" "),
++      fill: r.colour,
++      class: "land" + (r.id === selected ? " selected" : "") + (r.canon === "Canon locked" ? " locked" : "")
++    }, $("lands"));
++    poly.dataset.region = r.id;
++
++    if (!r.bridge && r.points.length) {
++      const [x,y] = centre(r.points);
++      const t = element("text", {x, y, class:"maplabel"}, $("lands"));
++      t.textContent = r.name || "Unnamed";
++    }
++
++    if (r.id === selected && mode === "reshape" && r.canon !== "Canon locked") {
++      const step = Math.max(1, Math.ceil(r.points.length / 80));
++      r.points.forEach((p,i) => {
++        if (i % step) return;
++        const h = element("circle", {cx:p[0], cy:p[1], r:7, class:"handle"}, $("handles"));
++        h.dataset.vertex = i;
++      });
++    }
++  }
++
++  if (draft.length) {
++    element("polyline", {
++      points: draft.map(p => p.join(",")).join(" "),
++      fill: "none",
++      stroke: "#ffffff",
++      "stroke-width": 3
++    }, $("handles"));
++    draft.forEach(p => element("circle", {cx:p[0], cy:p[1], r:5, fill:"#fff"}, $("handles")));
++  }
++
++  $("canvas").setAttribute("viewBox", view.join(" "));
++  $("undo").disabled = !past.length;
++  $("redo").disabled = !future.length;
++}
++
++function inspect() {
++  const r = region();
++
++  $("projectName").value = state.project;
++  $("era").value = state.era;
++  $("opacity").value = state.opacity;
++
++  $("regionName").value = r?.name || "";
++  $("category").value = r?.category || "Realm";
++  $("canon").value = r?.canon || "Draft";
++  $("colour").value = r?.colour || "#c7d0b2";
++  $("lore").value = r?.lore || "";
++  $("characters").value = r?.characters || "";
++  $("roughness").value = r?.roughness ?? 38;
++  $("detail").value = r?.detail ?? 45;
++  $("smoothness").value = r?.smoothness ?? 58;
++}
++
++function changed() {
++  save();
++  render();
++  inspect();
++}
++
++function setMode(m) {
++  mode = m;
++  connecting = null;
++  draft = [];
++  document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("active", b.dataset.mode === m));
++  render();
++  say("Mode: " + m);
++}
++
++function point(e) {
++  const p = $("canvas").createSVGPoint();
++  p.x = e.clientX;
++  p.y = e.clientY;
++  const q = p.matrixTransform($("canvas").getScreenCTM().inverse());
++  return [q.x, q.y];
++}
++
++function editable(r) {
++  if (!r) { say("Select a region first."); return false; }
++  if (r.canon === "Canon locked") { say("This region is canon locked."); return false; }
++  return true;
++}
++
++function newRegion(points) {
++  return {
++    id: id(),
++    name: "Unnamed region",
++    points: clone(points),
++    basePoints: clone(points),
++    originalPoints: clone(points),
++    colour: "#c7d0b2",
++    category: "Realm",
++    canon: "Draft",
++    lore: "",
++    characters: "",
++    shapeSeed: randInt(),
++    roughness: 38,
++    detail: 45,
++    smoothness: 58
++  };
++}
++
++function nearest(a,b) {
++  let best = {distance: Infinity};
++  for (const p of a.points) for (const q of b.points) {
++    const distance = Math.hypot(p[0]-q[0], p[1]-q[1]);
++    if (distance < best.distance) best = {p,q,distance};
++  }
++  return best;
++}
++
++function bridge(a,b) {
++  if (!editable(a) || !editable(b) || a.id === b.id) return;
++  if (state.regions.some(r => r.bridge?.includes(a.id) && r.bridge?.includes(b.id))) {
++    say("These regions already have a bridge.");
++    return;
++  }
++  const {p,q,distance} = nearest(a,b);
++  if (!p || !q) return;
++  const dx = (q[0]-p[0]) / Math.max(distance, 1);
++  const dy = (q[1]-p[1]) / Math.max(distance, 1);
++  const w = Math.max(10, Math.min(35, distance * 0.18));
++  checkpoint();
++  const r = newRegion([
++    [p[0]-dx*w-dy*w, p[1]-dy*w+dx*w],
++    [q[0]+dx*w-dy*w, q[1]+dy*w+dx*w],
++    [q[0]+dx*w+dy*w, q[1]+dy*w-dx*w],
++    [p[0]-dx*w+dy*w, p[1]-dy*w-dx*w]
++  ]);
++  r.name = "Land bridge";
++  r.bridge = [a.id, b.id];
++  r.colour = a.colour;
++  state.regions.unshift(r);
++  selected = r.id;
++  changed();
++  say("Land bridge created.");
++}
++
++function densify(points, detail) {
++  const out = [];
++  const target = Math.max(12, 90 - detail * 0.7);
++  for (let i=0;i<points.length;i++) {
++    const p = points[i];
++    const q = points[(i+1)%points.length];
++    const len = Math.hypot(q[0]-p[0], q[1]-p[1]);
++    const segs = Math.max(1, Math.round(len / target));
++    for (let j=0;j<segs;j++) {
++      const t = j / segs;
++      out.push([p[0] + (q[0]-p[0])*t, p[1] + (q[1]-p[1])*t]);
++    }
++  }
++  return out;
++}
++
++function chaikin(points, iterations) {
++  let pts = clone(points);
++  for (let k=0;k<iterations;k++) {
++    const next = [];
++    for (let i=0;i<pts.length;i++) {
++      const p = pts[i];
++      const q = pts[(i+1)%pts.length];
++      next.push([0.75*p[0] + 0.25*q[0], 0.75*p[1] + 0.25*q[1]]);
++      next.push([0.25*p[0] + 0.75*q[0], 0.25*p[1] + 0.75*q[1]]);
++    }
++    pts = next;
++  }
++  return pts;
++}
++
++function organicify(r, reroll=false) {
++  if (!editable(r)) return;
++  normaliseRegion(r);
++  if (!r.basePoints || r.basePoints.length < 3) return;
++
++  if (reroll) r.shapeSeed = randInt();
++
++  const rand = seeded(r.shapeSeed || 1);
++  const base = clone(r.basePoints);
++  const box = bounds(base);
++  const size = Math.max(15, Math.min(box.w, box.h) || Math.max(box.w, box.h) || 80);
++  let pts = densify(base, r.detail ?? 45);
++  const c = centre(base);
++  const amp = (r.roughness ?? 38) / 100 * size * 0.18;
++  const tangentAmp = amp * 0.35;
++
++  pts = pts.map(p => {
++    let dx = p[0] - c[0], dy = p[1] - c[1];
++    let len = Math.hypot(dx,dy) || 1;
++    dx /= len; dy /= len;
++    const tx = -dy, ty = dx;
++
++    const radial = (rand() * 2 - 1) * amp * (0.45 + rand()*0.85);
++    const tangential = (rand() * 2 - 1) * tangentAmp * (0.3 + rand()*0.7);
++
++    return [
++      p[0] + dx * radial + tx * tangential,
++      p[1] + dy * radial + ty * tangential
++    ];
++  });
++
++  const smoothIterations = Math.max(1, Math.min(5, Math.round((r.smoothness ?? 58) / 20)));
++  pts = chaikin(pts, smoothIterations);
++
++  r.points = pts;
++}
++
++function applySlidersToRegion(r) {
++  if (!r) return;
++  r.roughness = +$("roughness").value;
++  r.detail = +$("detail").value;
++  r.smoothness = +$("smoothness").value;
++}
++
++$("canvas").addEventListener("pointerdown", e => {
++  if (drag || e.button > 0) return;
++  const p = point(e);
++  const target = state.regions.find(r => r.id === e.target.dataset.region);
++
++  if (connecting) {
++    const a = state.regions.find(r => r.id === connecting);
++    connecting = null;
++    if (a && target) bridge(a, target);
++    else say("Connection cancelled.");
++    return;
++  }
++
++  if (mode === "draw") {
++    draft.push(p);
++    render();
++    return;
++  }
++
++  if (mode === "pan") {
++    drag = {kind:"pan", screen:[e.clientX, e.clientY], view:[...view], pointer:e.pointerId};
++  } else if (mode === "reshape" && e.target.dataset.vertex !== undefined) {
++    const r = region();
++    if (!editable(r)) return;
++    checkpoint();
++    drag = {kind:"vertex", r, i:+e.target.dataset.vertex, pointer:e.pointerId};
++  } else if (target) {
++    selected = target.id;
++    inspect();
++    render();
++
++    if (mode === "move" && editable(target)) {
++      checkpoint();
++      drag = {
++        kind:"move",
++        r:target,
++        start:p,
++        points:clone(target.points),
++        basePoints:clone(target.basePoints || target.points),
++        originalPoints:clone(target.originalPoints || target.basePoints || target.points),
++        pointer:e.pointerId
++      };
++    }
++  } else {
++    selected = null;
++    inspect();
++    render();
++  }
++
++  if (drag) $("canvas").setPointerCapture(e.pointerId);
++});
++
++$("canvas").addEventListener("pointermove", e => {
++  if (!drag || drag.pointer !== e.pointerId) return;
++  const p = point(e);
++
++  if (drag.kind === "move") {
++    drag.r.points = drag.points.map(q => [q[0] + p[0] - drag.start[0], q[1] + p[1] - drag.start[1]]);
++    drag.r.basePoints = drag.basePoints.map(q => [q[0] + p[0] - drag.start[0], q[1] + p[1] - drag.start[1]]);
++    drag.r.originalPoints = drag.originalPoints.map(q => [q[0] + p[0] - drag.start[0], q[1] + p[1] - drag.start[1]]);
++  } else if (drag.kind === "vertex") {
++    drag.r.points[drag.i] = p;
++  } else {
++    const scale = Math.min($("canvas").clientWidth / view[2], $("canvas").clientHeight / view[3]);
++    view[0] = drag.view[0] - (e.clientX - drag.screen[0]) / scale;
++    view[1] = drag.view[1] - (e.clientY - drag.screen[1]) / scale;
++  }
++
++  render();
++});
++
++function endDrag(e) {
++  if (!drag || drag.pointer !== e.pointerId) return;
++  const d = drag;
++  drag = null;
++
++  if (d.kind === "vertex") {
++    // Preserve the base outline during manual reshaping.
++  }
++
++  save();
++
++  if (d.kind === "move" && $("snap").checked && !d.r.bridge) {
++    const candidates = state.regions.filter(r => r.id !== d.r.id && !r.bridge && r.canon !== "Canon locked");
++    candidates.sort((a,b)=>nearest(d.r,a).distance - nearest(d.r,b).distance);
++    const b = candidates[0];
++    if (b && nearest(d.r,b).distance < 65 && confirm("Connect " + d.r.name + " and " + b.name + " with a land bridge?")) {
++      bridge(d.r,b);
++    }
++  }
++}
++
++$("canvas").addEventListener("pointerup", endDrag);
++$("canvas").addEventListener("pointercancel", endDrag);
++
++document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => setMode(b.dataset.mode));
++
++$("finish").onclick = () => {
++  if (draft.length < 3) { say("Tap at least three coastline points."); return; }
++  checkpoint();
++  const r = newRegion(clone(draft));
++  state.regions.push(r);
++  selected = r.id;
++  setMode("move");
++  changed();
++};
++
++function applyTransformToPoints(points, angle, scale) {
++  const [x,y] = centre(points);
++  const a = angle * Math.PI / 180;
++  return points.map(p => {
++    const dx = (p[0]-x) * scale;
++    const dy = (p[1]-y) * scale;
++    return [x + dx*Math.cos(a) - dy*Math.sin(a), y + dx*Math.sin(a) + dy*Math.cos(a)];
++  });
++}
++
++function transform(angle, scale) {
++  const r = region();
++  if (!editable(r)) return;
++  checkpoint();
++  r.points = applyTransformToPoints(r.points, angle, scale);
++  r.basePoints = applyTransformToPoints(r.basePoints || r.points, angle, scale);
++  r.originalPoints = applyTransformToPoints(r.originalPoints || r.basePoints, angle, scale);
++  changed();
++}
++
++$("rotateL").onclick = () => transform(-15,1);
++$("rotateR").onclick = () => transform(15,1);
++$("smaller").onclick = () => transform(0,.9);
++$("larger").onclick = () => transform(0,1.1);
++
++$("duplicate").onclick = () => {
++  const r = region();
++  if (!r) return;
++  checkpoint();
++  const n = clone(r);
++  n.id = id();
++  n.name += " copy";
++  n.canon = "Draft";
++  delete n.bridge;
++  n.points = n.points.map(p => [p[0]+35,p[1]+35]);
++  n.basePoints = n.basePoints.map(p => [p[0]+35,p[1]+35]);
++  n.originalPoints = n.originalPoints.map(p => [p[0]+35,p[1]+35]);
++  n.shapeSeed = randInt();
++  state.regions.push(n);
++  selected = n.id;
++  changed();
++};
++
++$("remove").onclick = () => {
++  const r = region();
++  if (!editable(r)) return;
++  if (!confirm("Delete " + r.name + "?")) return;
++  checkpoint();
++  state.regions = state.regions.filter(x => !(x.id === r.id || x.bridge?.includes(r.id)));
++  selected = null;
++  changed();
++};
++
++$("connect").onclick = () => {
++  if (!editable(region())) return;
++  connecting = selected;
++  say("Tap the second region to connect.");
++};
++
++$("disconnect").onclick = () => {
++  const r = region();
++  if (!editable(r)) return;
++  checkpoint();
++  state.regions = state.regions.filter(x => !(x.bridge && x.bridge.includes(r.id)));
++  selected = null;
++  changed();
++  say("Unlocked land bridges removed.");
++};
++
++$("apply").onclick = () => {
++  const r = region();
++  if (!r) return;
++  checkpoint();
++  r.name = $("regionName").value || "Unnamed region";
++  r.category = $("category").value;
++  r.canon = $("canon").value;
++  r.colour = $("colour").value;
++  r.lore = $("lore").value;
++  r.characters = $("characters").value;
++  applySlidersToRegion(r);
++  changed();
++};
++
++$("organic").onclick = () => {
++  const r = region();
++  if (!editable(r)) return;
++  checkpoint();
++  applySlidersToRegion(r);
++  organicify(r, false);
++  changed();
++  say("Coastline made more organic.");
++};
++
++$("reroll").onclick = () => {
++  const r = region();
++  if (!editable(r)) return;
++  checkpoint();
++  applySlidersToRegion(r);
++  organicify(r, true);
++  changed();
++  say("Coastline re-randomised from your base shape.");
++};
++
++$("useCurrent").onclick = () => {
++  const r = region();
++  if (!editable(r)) return;
++  checkpoint();
++  r.basePoints = clone(r.points);
++  changed();
++  say("Current coastline saved as the new base shape.");
++};
++
++$("resetBase").onclick = () => {
++  const r = region();
++  if (!editable(r)) return;
++  checkpoint();
++  r.points = clone(r.basePoints || r.points);
++  changed();
++  say("Restored the original base shape.");
++};
++
++$("resetOriginal").onclick = () => {
++  const r = region();
++  if (!editable(r)) return;
++  normaliseRegion(r);
++  checkpoint();
++  r.points = clone(r.originalPoints);
++  r.basePoints = clone(r.originalPoints);
++  changed();
++  say("Original drawn outline restored.");
++};
++
++$("projectName").onchange = () => { checkpoint(); state.project = $("projectName").value; changed(); };
++$("era").onchange = () => { checkpoint(); state.era = $("era").value; changed(); };
++
++$("undo").onclick = () => {
++  if (!past.length) return;
++  future.push(clone(state));
++  state = past.pop();
++  selected = null;
++  changed();
++};
++
++$("redo").onclick = () => {
++  if (!future.length) return;
++  past.push(clone(state));
++  state = future.pop();
++  selected = null;
++  changed();
++};
++
++function zoom(f) {
++  const x = view[0] + view[2]/2;
++  const y = view[1] + view[3]/2;
++  view[2] = Math.max(100, Math.min(12000, view[2] * f));
++  view[3] = view[2] * 0.625;
++  view[0] = x - view[2]/2;
++  view[1] = y - view[3]/2;
++  render();
++}
++
++$("zoomIn").onclick = () => zoom(0.8);
++$("zoomOut").onclick = () => zoom(1.25);
++
++$("fit").onclick = () => {
++  const pts = state.regions.flatMap(r => r.points || []);
++  if (!pts.length) {
++    view = [0,0,1600,1000];
++  } else {
++    const box = bounds(pts);
++    const w = Math.max(100, box.w, box.h / 0.625) * 1.2;
++    view = [(box.minX + box.maxX - w)/2, (box.minY + box.maxY - w*0.625)/2, w, w*0.625];
++  }
++  render();
++};
++
++$("loadReference").onclick = () => $("imageFile").click();
++
++$("imageFile").onchange = e => {
++  const f = e.target.files[0];
++  if (!f) return;
++  const reader = new FileReader();
++  reader.onload = () => {
++    const img = new Image();
++    img.onload = () => {
++      const c = document.createElement("canvas");
++      const s = Math.min(1, 1800 / Math.max(img.width, img.height));
++      c.width = Math.max(1, Math.round(img.width * s));
++      c.height = Math.max(1, Math.round(img.height * s));
++      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
++      checkpoint();
++      state.reference = c.toDataURL("image/jpeg", 0.85);
++      state.referenceVisible = true;
++      changed();
++    };
++    img.src = reader.result;
++  };
++  reader.readAsDataURL(f);
++};
++
++$("toggleReference").onclick = () => {
++  checkpoint();
++  state.referenceVisible = !state.referenceVisible;
++  changed();
++};
++
++$("opacity").oninput = () => {
++  state.opacity = +$("opacity").value;
++  render();
++  save();
++};
++
++$("export").onclick = () => {
++  const blob = new Blob([JSON.stringify(state,null,2)], {type:"application/json"});
++  const url = URL.createObjectURL(blob);
++  const a = document.createElement("a");
++  a.href = url;
++  a.download = "Auralis-project.json";
++  a.click();
++  setTimeout(() => URL.revokeObjectURL(url), 1000);
++};
++
++$("import").onclick = () => $("projectFile").click();
++
++$("projectFile").onchange = async e => {
++  try {
++    const x = JSON.parse(await e.target.files[0].text());
++    if (!x || !Array.isArray(x.regions)) throw Error("Invalid project");
++    if (!confirm("Replace the current workspace with this backup?")) return;
++    checkpoint();
++    state = {...fresh(), ...x};
++    state.regions.forEach(normaliseRegion);
++    if (!/^data:image\/(jpeg|png|webp);base64,/.test(state.reference || "")) state.reference = "";
++    selected = null;
++    changed();
++  } catch(err) {
++    say("Could not restore this project file.");
++  }
++};
++
++$("suggest").onclick = () => {
++  const pick = a => a[Math.floor(Math.random()*a.length)];
++  const first = ["Ael","Ossa","Caer","Il","Vareth","Esh","Tor","Raev","Yl","Mer","Kha","Nhar"];
++  const last = ["aryn","avyr","eth","oris","athen","eris","avar","enym","aeran","ythis"];
++  const common = ["Mill","Alder","Stone","West","Bright","Three","Copper","Long","New"];
++  const suffix = ["Ford","Crossing","Bridge","Field","Bank","Market","End","Quay","Hill"];
++  const type = $("nameType").value;
++  let name =
++    type === "Ancient" ? pick(first)+pick(last) :
++    type === "Hybrid" ? pick(first)+pick(last)+" "+pick(suffix) :
++    pick(common)+pick(suffix).toLowerCase();
++  $("regionName").value = name;
++  say("Name suggestion only — not established canon.");
++};
++
++$("panel").onclick = () => $("inspector").classList.toggle("hidden");
++$("sendGenerator").onclick = () => {
++  if (!state.regions.length) {
++    say("Draw a landmass first.");
++    return;
++  }
++
++  let regions = state.regions;
++
++  if (region() && confirm(
++    "Transfer only the selected region? " +
++    "Choose Cancel to transfer the entire world instead."
++  )) {
++    regions = [region()];
++  }
++
++  try {
++    save();
++
++    sessionStorage.setItem(
++      "atlas-transfer",
++      JSON.stringify(regions.map(r => r.points))
++    );
++
++    location.href = "./";
++  } catch (error) {
++    say("Transfer failed. Export a project backup.");
++  }
++};
++
++$("saveToLibrary").onclick = () => {
++          const r=region();
++
++          if(!r){
++            say("Select a landmass first.");
++            return;
++          }
++
++          try{
++            window.AtlasLibrary.save(r.name,[r.points]);
++            say("Saved to Landmass Library.");
++          }catch{
++            say("Library storage is unavailable.");
++          }
++        };
++
++        $("back").onclick = () => location.href = "./";
++
++state.regions.forEach(normaliseRegion);
++inspect();
++render();
++</script>
++</body>
++</html>
+diff --git a/public/islands.html b/public/islands.html
+new file mode 100644
+index 00000000..96bf9d49
+--- /dev/null
++++ b/public/islands.html
+@@ -0,0 +1,263 @@
++<!DOCTYPE html>
++<html lang="en-GB">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
++<title>Atlas Studio — Island Generator</title>
++<style>
++*{box-sizing:border-box}
++html,body{margin:0;width:100%;height:100%;overflow:hidden}
++body{position:fixed;inset:0;max-height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#202b37;color:#e5eaf0;font:15px system-ui,sans-serif;color-scheme:dark}
++header,footer{display:flex;gap:8px;padding:8px;align-items:center;overflow-x:auto}
++header strong{white-space:nowrap}
++main{display:flex;min-height:0;overflow:hidden}
++#preview{flex:1;min-width:0;background:#7899ad}
++svg{width:100%;height:100%;display:block}
++aside{width:300px;max-width:45%;padding:16px;overflow:auto;background:#263441}
++button,select,input{font:inherit;color:inherit;background:#354655;border:1px solid #596b7c;border-radius:8px;padding:10px}
++button{min-height:44px;white-space:nowrap;cursor:pointer}
++select,input[type=range]{width:100%;margin:6px 0 18px}
++label{display:block;font-size:13px;color:#c5d2dd}
++h2{font-size:19px;margin-top:0}
++footer{padding-bottom:max(8px,env(safe-area-inset-bottom))}
++#status{font-size:12px}
++</style>
++</head>
++<body>
++<header>
++<strong>ATLAS STUDIO / GEOGRAPHY</strong>
++<button id="back">Main map</button>
++<button id="auralis">Auralis</button>
++</header>
++<main>
++<div id="preview">
++<svg id="map" viewBox="0 0 1000 700">
++<rect width="1000" height="700" fill="#7899ad"/>
++<g id="land"></g>
++</svg>
++</div>
++<aside>
++<h2>Island generator</h2>
++<label>Landmass type</label>
++<select id="type">
++<option>Random island</option>
++<option>Continental island</option>
++<option>Elongated island</option>
++<option>Volcanic island</option>
++<option>Peninsula-rich island</option>
++<option>Archipelago</option>
++<option>Island chain</option>
++<option>Continent</option>
++</select>
++<label>Coastline complexity</label>
++<input id="rough" type="range" min="0" max="100" value="65">
++<label>Coastline detail</label>
++<input id="detail" type="range" min="0" max="100" value="65">
++<label>Elongation</label>
++<input id="elong" type="range" min="0" max="100" value="25">
++<label>Asymmetry</label>
++<input id="asym" type="range" min="0" max="100" value="55">
++<label>Rotation</label>
++<input id="rotation" type="range" min="-180" max="180" value="0">
++<label>Island count</label>
++<input id="count" type="range" min="2" max="12" value="5">
++<button id="random">Randomise shape</button>
++<p id="status">Adjust the settings or generate a new coastline.</p>
++</aside>
++</main>
++<footer>
++<button id="previous">Previous shape</button>
++<button id="reroll">Re-roll</button>
++<button id="saveIsland">Save to library</button><button id="send">Place in main world</button>
++<button id="download">Export geography</button>
++</footer>
++<script src="atlas-library.js"></script><script>
++"use strict";
++const $=id=>document.getElementById(id);
++const NS="http://www.w3.org/2000/svg";
++let seed=Math.floor(Math.random()*2147483647);
++let history=[];
++let polygons=[];
++
++function rng(s){
++ return ()=>{
++  s=(Math.imul(s,1664525)+1013904223)>>>0;
++  return s/4294967296;
++ };
++}
++
++function island(cx,cy,r,seed,stretch,rotation){
++ const rand=rng(seed);
++ const rough=+$("rough").value/100;
++ const detail=+$("detail").value/100;
++ const asym=+$("asym").value/100;
++ const type=$("type").value;
++
++ const frequencies=[2,3,4,5,7,9,13,17,23,31,43,61];
++ const waves=frequencies.map((f,i)=>({
++  f,
++  phase:rand()*Math.PI*2,
++  amplitude:(i<3?.16*asym+.04:.12/(i-1))*
++   (0.5+rand())*
++   (i>4?detail:1)
++ }));
++
++ const points=[];
++ const n=360;
++ for(let i=0;i<n;i++){
++  const a=i/n*Math.PI*2;
++  let noise=0;
++  for(const w of waves){
++   noise+=Math.sin(a*w.f+w.phase)*w.amplitude;
++  }
++
++  let radius=r*Math.max(.35,1+noise*rough*2.2);
++
++  if(type==="Peninsula-rich island"){
++   radius*=1+.23*rough*Math.pow(Math.max(0,Math.sin(a*5+seed)),3);
++  }
++
++  if(type==="Volcanic island"){
++   radius=r+(radius-r)*.42;
++  }
++
++  const x=Math.cos(a)*radius*(1+stretch*.85);
++  const y=Math.sin(a)*radius*(1-stretch*.42);
++
++  points.push([
++   cx+x*Math.cos(rotation)-y*Math.sin(rotation),
++   cy+x*Math.sin(rotation)+y*Math.cos(rotation)
++  ]);
++ }
++ return points;
++}
++
++function render(){
++ const type=$("type").value;
++ const rand=rng(seed);
++ const rotation=+$("rotation").value*Math.PI/180;
++ let stretch=+$("elong").value/100;
++
++ if(type==="Elongated island")stretch=Math.max(.8,stretch);
++ if(type==="Volcanic island")stretch*=.3;
++
++ polygons=[];
++
++ if(type==="Archipelago"||type==="Island chain"){
++  const count=+$("count").value;
++  const chain=type==="Island chain";
++
++  for(let i=0;i<count;i++){
++   const t=count===1?0:i/(count-1);
++   const x=chain?140+t*720:180+rand()*640;
++   const y=chain?220+t*260+rand()*90:140+rand()*420;
++   const r=chain?45+rand()*55:35+rand()*80;
++
++   polygons.push(island(
++    x,y,r,seed+i*137,
++    stretch,
++    rotation+(rand()-.5)
++   ));
++  }
++ }else{
++  const r=type==="Continent"?245:
++   type==="Continental island"?210:175;
++
++  polygons.push(island(
++   500,350,r,seed,stretch,rotation
++  ));
++ }
++
++ // Fit the complete generated shape inside the preview.
++ const all=polygons.flat();
++ const xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
++ const l=Math.min(...xs),r=Math.max(...xs);
++ const t=Math.min(...ys),b=Math.max(...ys);
++ const scale=Math.min(850/(r-l),570/(b-t),1.5);
++
++ polygons=polygons.map(poly=>poly.map(([x,y])=>[
++  500+(x-(l+r)/2)*scale,
++  350+(y-(t+b)/2)*scale
++ ]));
++
++ $("land").replaceChildren();
++
++ for(const points of polygons){
++  const path=document.createElementNS(NS,"polygon");
++  path.setAttribute("points",points.map(p=>p.join(",")).join(" "));
++  path.setAttribute("fill","#bac8ad");
++  path.setAttribute("stroke","#e5e9dc");
++  path.setAttribute("stroke-width","2");
++  path.setAttribute("stroke-linejoin","round");
++  $("land").append(path);
++ }
++
++ $("status").textContent=
++  polygons.length+" generated landmass(es) · Seed "+seed;
++
++ $("previous").disabled=!history.length;
++}
++
++function reroll(){
++ history.push(seed);
++ if(history.length>100)history.shift();
++ seed=Math.floor(Math.random()*2147483647);
++ render();
++}
++
++$("random").onclick=reroll;
++$("reroll").onclick=reroll;
++
++$("previous").onclick=()=>{
++ if(!history.length)return;
++ seed=history.pop();
++ render();
++};
++
++document.querySelectorAll("input,select").forEach(el=>{
++ el.addEventListener("input",render);
++});
++
++$("saveIsland").onclick=()=>{
++          const name=prompt("Name this landmass","New island");
++          if(!name?.trim())return;
++          try{
++            window.AtlasLibrary.save(name.trim(),polygons);
++            $("status").textContent="Saved to Landmass Library.";
++          }catch{
++            alert("Library storage is full or unavailable.");
++          }
++        };
++
++        $("send").onclick=()=>{
++ try{
++  sessionStorage.setItem(
++   "atlas-transfer",
++   JSON.stringify(polygons)
++  );
++  location.href="./";
++ }catch(e){
++  $("status").textContent="Transfer failed. Export the geography instead.";
++ }
++};
++
++$("download").onclick=()=>{
++ const blob=new Blob(
++  [JSON.stringify({seed,polygons},null,2)],
++  {type:"application/json"}
++ );
++ const url=URL.createObjectURL(blob);
++ const a=document.createElement("a");
++ a.href=url;
++ a.download="Atlas-islands-"+seed+".json";
++ a.click();
++ setTimeout(()=>URL.revokeObjectURL(url),1000);
++};
++
++$("back").onclick=()=>location.href="./";
++$("auralis").onclick=()=>location.href="auralis.html";
++
++render();
++</script>
++</body>
++</html>
 diff --git a/public/manifest.webmanifest b/public/manifest.webmanifest
 index b237f315..f8d9dd5e 100644
 --- a/public/manifest.webmanifest
@@ -21,10 +1515,10 @@ index b237f315..f8d9dd5e 100644
        "src": "images/icons/icon_x512.png",
 diff --git a/src/app/chrome/tablet-workspace.css b/src/app/chrome/tablet-workspace.css
 new file mode 100644
-index 00000000..fe16f947
+index 00000000..7887ac56
 --- /dev/null
 +++ b/src/app/chrome/tablet-workspace.css
-@@ -0,0 +1,115 @@
+@@ -0,0 +1,210 @@
 +#tabletWorkspace, #tabletRestore { display: none; }
 +html.tablet-workspace { -webkit-text-size-adjust: 100%; }
 +.tablet-workspace #map { touch-action: none; -webkit-user-select: none; }
@@ -140,12 +1634,108 @@ index 00000000..fe16f947
 +  background: #f4f5f7 !important;
 +}
 +
++
++/* Continuous ocean background */
++html:has(.tablet-workspace),
++body.tablet-workspace,
++.tablet-workspace #map,
++.tablet-workspace #mapContainer {
++  background-color: #7295bd !important;
++}
++
++
++
++/* ATLAS_DYNAMIC_OCEAN */
++html.tablet-workspace,
++html.tablet-workspace body,
++html.tablet-workspace #map,
++html.tablet-workspace #mapContainer {
++  background-color: var(--atlas-ocean, #7295bd) !important;
++}
++
++html.tablet-workspace #atlasWorldBoundary {
++  pointer-events: none;
++  fill: none;
++  stroke: #ffffff;
++  stroke-opacity: .55;
++  stroke-width: 1.5;
++  stroke-dasharray: 8 6;
++  vector-effect: non-scaling-stroke;
++}
++
++html.tablet-workspace #tabletWorkspace {
++  overflow-x: auto;
++  overflow-y: hidden;
++  scrollbar-width: none;
++}
++
++html.tablet-workspace #tabletWorkspace button {
++  flex-shrink: 0;
++}
++
++
++
++/* ATLAS_GEOGRAPHY_MENU */
++#atlasGeographyPanel[hidden] {
++  display: none !important;
++}
++
++#atlasGeographyPanel {
++  position: fixed;
++  left: 12px;
++  bottom: 86px;
++  width: min(320px, 85vw);
++  max-height: calc(100dvh - 120px);
++  overflow-y: auto;
++  display: flex;
++  flex-direction: column;
++  gap: 8px;
++  padding: 12px;
++  background: #263441;
++  border: 1px solid #526171;
++  border-radius: 12px;
++  z-index: 100000;
++  box-shadow: 0 8px 24px #0005;
++}
++
++#atlasGeographyPanel button {
++  min-height: 48px;
++  width: 100%;
++  color: #edf2f6 !important;
++  background: #354655 !important;
++  border: 1px solid #627383;
++  border-radius: 8px;
++  font: 15px system-ui, sans-serif;
++}
++
++#tabletWorkspace {
++  overflow-x: auto !important;
++  overflow-y: hidden !important;
++  overscroll-behavior-x: contain;
++}
++
++#tabletWorkspace button {
++  flex-shrink: 0;
++}
++
++#atlasPinnedLibrary {
++  position: sticky !important;
++  left: 0;
++  z-index: 5;
++  flex-shrink: 0 !important;
++  background: #426579 !important;
++  color: white !important;
++  font-weight: 600 !important;
++  min-height: 44px;
++}
++
 diff --git a/src/app/chrome/tablet-workspace.ts b/src/app/chrome/tablet-workspace.ts
 new file mode 100644
-index 00000000..4cbab4be
+index 00000000..a99b6b5b
 --- /dev/null
 +++ b/src/app/chrome/tablet-workspace.ts
-@@ -0,0 +1,56 @@
+@@ -0,0 +1,251 @@
++import { Controllers } from "@/controllers";
 +// Touch workspace: reuses the original commands and map engine.
 +import { openTab, hideOptions } from "./options-panel";
 +import { changeMapZoom, zoomTo, onViewportChange } from "@/ui/map/zoom";
@@ -172,6 +1762,59 @@ index 00000000..4cbab4be
 +  if (panel && panel.style.display !== "none" && document.getElementById(id)?.classList.contains("active")) hideOptions();
 +  else openTab(id);
 +};
++add("Auralis", () => window.open(new URL("auralis.html", window.location.href).href, "_blank"));
++
++add("Import Auralis", () => {
++  void (async () => {
++    try {
++      await Controllers.HeightmapEditor.importAuralis();
++    } catch (error) {
++      console.error(error);
++      alert("Geography import failed. Check the map editor.");
++    }
++  })();
++});
++add("Islands", () => { window.location.href = new URL("islands.html", window.location.href).href; });
++
++add("Move Island", () => {
++  void Controllers.HeightmapEditor.moveAtlasIsland().catch(error => {
++    console.error(error);
++    alert("Island transformation failed.");
++  });
++});
++
++add("Library", () => {
++  type LibraryWindow = Window & {
++    AtlasLibrary?: {
++      open: (place: () => void) => void;
++    };
++  };
++
++  const w = window as LibraryWindow;
++
++  const show = () => {
++    w.AtlasLibrary?.open(() => {
++      void Controllers.HeightmapEditor.importAuralis()
++        .catch(error => {
++          console.error(error);
++          alert("Island placement failed.");
++        });
++    });
++  };
++
++  if (w.AtlasLibrary) {
++    show();
++  } else {
++    const script = document.createElement("script");
++    script.src = new URL(
++      "atlas-library.js", window.location.href
++    ).href;
++    script.onload = show;
++    script.onerror = () =>
++      alert("Could not load Landmass Library.");
++    document.head.append(script);
++  }
++});
 +add("Layers", () => toggleTab("layersTab"));
 +add("Style", () => toggleTab("styleTab"));
 +add("World", () => toggleTab("optionsTab"));
@@ -202,6 +1845,147 @@ index 00000000..4cbab4be
 +};
 +media.addEventListener("change", apply);
 +apply();
++
++
++// Match the surrounding workspace to the current ocean style.
++let atlasOceanColour = "";
++let atlasShowBoundary = false;
++
++function atlasUpdateOcean() {
++  const ocean = document.getElementById("oceanBase");
++  if (!ocean) return;
++
++  const fill = getComputedStyle(ocean).fill;
++  const colour = fill && !fill.startsWith("url(") && fill !== "none"
++    ? fill
++    : ocean.getAttribute("fill");
++
++  if (colour && CSS.supports("color", colour) &&
++      colour !== atlasOceanColour) {
++    atlasOceanColour = colour;
++    root.style.setProperty("--atlas-ocean", colour);
++  }
++
++  const viewbox = document.getElementById("viewbox");
++  if (!viewbox) return;
++
++  let boundary = document.getElementById("atlasWorldBoundary");
++
++  if (!atlasShowBoundary) {
++    boundary?.remove();
++    return;
++  }
++
++  if (!boundary) {
++    boundary = document.createElementNS(
++      "http://www.w3.org/2000/svg", "rect"
++    );
++    boundary.id = "atlasWorldBoundary";
++    viewbox.append(boundary);
++  }
++
++  for (const attribute of ["x", "y", "width", "height"]) {
++    const value = ocean.getAttribute(attribute);
++    if (value !== null &&
++        boundary.getAttribute(attribute) !== value) {
++      boundary.setAttribute(attribute, value);
++    }
++  }
++}
++
++const atlasBoundaryButton = add("Boundary", () => {
++  atlasShowBoundary = !atlasShowBoundary;
++  atlasBoundaryButton.setAttribute(
++    "aria-pressed", String(atlasShowBoundary)
++  );
++  atlasUpdateOcean();
++}, "Show or hide editable world boundary");
++
++atlasBoundaryButton.setAttribute("aria-pressed", "false");
++
++window.setInterval(atlasUpdateOcean, 500);
++onViewportChange(atlasUpdateOcean);
++atlasUpdateOcean();
++
++
++// ATLAS_GEOGRAPHY_MENU
++function organiseAtlasToolbar() {
++  const bar = document.getElementById("tabletWorkspace");
++  if (!bar || bar.querySelector("#atlasGeographyMenu")) return;
++
++  const names = [
++    "Auralis",
++    "Import Auralis",
++    "Islands",
++    "Move Island",
++    "Boundary"
++  ];
++
++  const tools = Array.from(bar.querySelectorAll("button"))
++    .filter(b => names.includes(b.textContent?.trim() || ""));
++
++  if (!tools.length) return;
++
++  const menu = document.createElement("button");
++  menu.id = "atlasGeographyMenu";
++  menu.textContent = "Geography";
++
++  const panel = document.createElement("div");
++  panel.id = "atlasGeographyPanel";
++  panel.hidden = true;
++
++  for (const tool of tools) {
++    panel.append(tool);
++    tool.addEventListener("click", () => {
++      panel.hidden = true;
++      menu.setAttribute("aria-expanded", "false");
++    });
++  }
++
++  menu.onclick = () => {
++    panel.hidden = !panel.hidden;
++    menu.setAttribute("aria-expanded", String(!panel.hidden));
++  };
++
++  bar.prepend(menu);
++  document.body.append(panel);
++
++  document.addEventListener("pointerdown", e => {
++    const target = e.target;
++    if (target instanceof Node &&
++        !panel.contains(target) &&
++        !menu.contains(target)) {
++      panel.hidden = true;
++      menu.setAttribute("aria-expanded", "false");
++    }
++  });
++}
++
++window.setInterval(organiseAtlasToolbar, 1000);
++
++// Keep Landmass Library permanently visible.
++function pinAtlasLibrary() {
++  const bar = document.getElementById("tabletWorkspace");
++  if (!bar) return;
++
++  const button = Array.from(bar.querySelectorAll("button"))
++    .find(b => b.textContent?.trim() === "Library");
++
++  if (!button) return;
++
++  button.id = "atlasPinnedLibrary";
++
++  const geography = document.getElementById("atlasGeographyMenu");
++
++  if (geography?.parentElement === bar) {
++    if (geography.nextElementSibling !== button)
++      geography.after(button);
++  } else if (bar.firstElementChild !== button) {
++    bar.prepend(button);
++  }
++}
++
++window.setInterval(pinAtlasLibrary, 500);
 diff --git a/src/app/index.ts b/src/app/index.ts
 index b847997e..0a8ac5f8 100644
 --- a/src/app/index.ts
@@ -214,6 +1998,784 @@ index b847997e..0a8ac5f8 100644
  import { changeCellsDensity, syncOptionInputs } from "./chrome/tabs/options-tab";
  import { isLinkable, MAP_COMMANDS, openEconomyRegeneration, openMilitaryRegeneration } from "./map-commands";
  
+diff --git a/src/controllers/physical/heightmap-editor.ts b/src/controllers/physical/heightmap-editor.ts
+index 883434db..76fd1e13 100644
+--- a/src/controllers/physical/heightmap-editor.ts
++++ b/src/controllers/physical/heightmap-editor.ts
+@@ -2137,4 +2137,772 @@ function downloadPreview(): void {
+   };
+ }
+ 
+-export const HeightmapEditor = { open, redrawDrainage };
++
++type AtlasPoint = [number, number];
++
++
++function atlasPlaceGeography(
++  polygons: AtlasPoint[][],
++  width: number,
++  height: number
++): Promise<{
++  polygons: AtlasPoint[][];
++  choice: string;
++} | null> {
++  return new Promise(resolve => {
++    const viewbox = document.querySelector<SVGGElement>("#viewbox");
++    if (!viewbox) {
++      resolve(null);
++      return;
++    }
++
++    const ns = "http://www.w3.org/2000/svg";
++    const group = document.createElementNS(ns, "g");
++    group.id = "atlasPlacementPreview";
++
++    const all = polygons.flat();
++    const left = Math.min(...all.map(p => p[0]));
++    const right = Math.max(...all.map(p => p[0]));
++    const top = Math.min(...all.map(p => p[1]));
++    const bottom = Math.max(...all.map(p => p[1]));
++
++    const cx = (left + right) / 2;
++    const cy = (top + bottom) / 2;
++
++    let x = width * 0.75;
++    let y = height * 0.5;
++    let size = 25;
++    let rotation = 0;
++    let transformed: AtlasPoint[][] = [];
++
++    const panel = document.createElement("section");
++
++    panel.style.cssText = `
++      position:fixed;
++      top:12px;
++      right:12px;
++      width:min(310px,40vw);
++      max-height:calc(100dvh - 110px);
++      overflow:auto;
++      z-index:100000;
++      background:#253441;
++      color:#edf2f6;
++      padding:14px;
++      border-radius:12px;
++      box-shadow:0 8px 30px #0006;
++      font:14px system-ui,sans-serif;
++    `;
++
++    panel.innerHTML = `
++      <h3 style="margin:0 0 12px">Place geography</h3>
++      <p>Drag the highlighted landmass into position.</p>
++      <label>Import method</label>
++      <select id="atlasPlacementMode">
++        <option value="1">Add independent island</option>
++        <option value="2">Attach to existing land</option>
++        <option value="3">Replace world</option>
++      </select>
++      <label>Size</label>
++      <input id="atlasPlacementSize" type="range"
++        min="2" max="100" value="25">
++      <label>Rotation</label>
++      <input id="atlasPlacementRotation" type="range"
++        min="-180" max="180" value="0">
++      <p id="atlasPlacementStatus"></p>
++      <button id="atlasPlacementConfirm">Confirm placement</button>
++      <button id="atlasPlacementCancel">Cancel</button>
++    `;
++
++    panel.querySelectorAll<HTMLElement>(
++      "button,select,input,label"
++    ).forEach(el => {
++      el.style.display = "block";
++      el.style.width = "100%";
++      el.style.margin = "8px 0";
++    });
++
++    panel.querySelectorAll<HTMLElement>("button,select")
++      .forEach(el => {
++        el.style.minHeight = "44px";
++        el.style.borderRadius = "8px";
++      });
++
++    const mode = panel.querySelector<HTMLSelectElement>(
++      "#atlasPlacementMode"
++    )!;
++
++    const status = panel.querySelector<HTMLElement>(
++      "#atlasPlacementStatus"
++    )!;
++
++    const confirmButton = panel.querySelector<HTMLButtonElement>(
++      "#atlasPlacementConfirm"
++    )!;
++
++    function draw() {
++      const scale = Math.min(
++        width * size / 100 / Math.max(1, right - left),
++        height * size / 100 / Math.max(1, bottom - top)
++      );
++
++      const a = rotation * Math.PI / 180;
++
++      transformed = polygons.map(poly => poly.map(([px, py]) => {
++        const dx = (px - cx) * scale;
++        const dy = (py - cy) * scale;
++
++        return [
++          x + dx * Math.cos(a) - dy * Math.sin(a),
++          y + dx * Math.sin(a) + dy * Math.cos(a)
++        ];
++      }));
++
++      group.replaceChildren();
++
++      let outside = false;
++
++      for (const points of transformed) {
++        for (const [px, py] of points) {
++          if (px < 0 || py < 0 || px > width || py > height)
++            outside = true;
++        }
++
++        const shape = document.createElementNS(ns, "polygon");
++        shape.setAttribute(
++          "points", points.map(p => p.join(",")).join(" ")
++        );
++        shape.setAttribute("fill", "#e9c981");
++        shape.setAttribute("fill-opacity", "0.65");
++        shape.setAttribute("stroke", outside ? "#ff7777" : "#ffffff");
++        shape.setAttribute("stroke-width", "2");
++        shape.setAttribute("stroke-dasharray", "5 3");
++        shape.style.cursor = "move";
++        group.append(shape);
++      }
++
++      status.textContent = outside
++        ? "Move the geography fully inside the world."
++        : "Size: " + size + "% · Rotation: " + rotation + "°";
++
++      confirmButton.disabled = outside;
++    }
++
++    let activePointer: number | null = null;
++    let last: DOMPoint | null = null;
++
++    function mapPoint(e: PointerEvent) {
++      const matrix = viewbox!.getScreenCTM();
++      if (!matrix) return null;
++      return new DOMPoint(e.clientX, e.clientY)
++        .matrixTransform(matrix.inverse());
++    }
++
++    group.style.touchAction = "none";
++
++    group.addEventListener("pointerdown", e => {
++      e.preventDefault();
++      e.stopPropagation();
++      activePointer = e.pointerId;
++      last = mapPoint(e);
++      group.setPointerCapture(e.pointerId);
++    });
++
++    group.addEventListener("pointermove", e => {
++      if (activePointer !== e.pointerId || !last) return;
++
++      e.preventDefault();
++      e.stopPropagation();
++
++      const next = mapPoint(e);
++      if (!next) return;
++
++      x += next.x - last.x;
++      y += next.y - last.y;
++      last = next;
++      draw();
++    });
++
++    function stop(e: PointerEvent) {
++      if (activePointer === e.pointerId) {
++        activePointer = null;
++        last = null;
++      }
++    }
++
++    group.addEventListener("pointerup", stop);
++    group.addEventListener("pointercancel", stop);
++
++    group.addEventListener("touchstart", e => {
++      e.stopPropagation();
++    }, {passive:true});
++
++    group.addEventListener("touchmove", e => {
++      e.stopPropagation();
++    }, {passive:true});
++
++    group.addEventListener("mousedown", e => {
++      e.stopPropagation();
++    });
++
++    panel.querySelector<HTMLInputElement>(
++      "#atlasPlacementSize"
++    )!.oninput = e => {
++      size = +(e.target as HTMLInputElement).value;
++      draw();
++    };
++
++    panel.querySelector<HTMLInputElement>(
++      "#atlasPlacementRotation"
++    )!.oninput = e => {
++      rotation = +(e.target as HTMLInputElement).value;
++      draw();
++    };
++
++    function close() {
++      panel.remove();
++      group.remove();
++    }
++
++    confirmButton.onclick = () => {
++      close();
++      resolve({polygons: transformed, choice: mode.value});
++    };
++
++    panel.querySelector<HTMLButtonElement>(
++      "#atlasPlacementCancel"
++    )!.onclick = () => {
++      close();
++      resolve(null);
++    };
++
++    document.body.append(panel);
++    viewbox.append(group);
++    draw();
++  });
++}
++
++async function importAuralis(): Promise<void> {
++  if (options.app.mode) {
++    alert("Finish the current editing operation first.");
++    return;
++  }
++
++  const raw = sessionStorage.getItem("atlas-transfer");
++  if (!raw) {
++    alert("Open the Auralis workspace and use Send to Generator first.");
++    return;
++  }
++
++  let polygons: AtlasPoint[][];
++
++  try {
++    polygons = JSON.parse(raw);
++    if (!Array.isArray(polygons) || !polygons.length ||
++        !polygons.every(poly =>
++          Array.isArray(poly) && poly.length >= 3 &&
++          poly.every(p =>
++            Array.isArray(p) && p.length === 2 &&
++            p.every(Number.isFinite)
++          )
++        )) throw new Error("Invalid geography");
++  } catch {
++    alert("The transferred geography could not be read.");
++    return;
++  }
++
++  const width = options.map.graph.width;
++  const height = options.map.graph.height;
++
++  const points = polygons.flat();
++  const xs = points.map(p => p[0]);
++  const ys = points.map(p => p[1]);
++  const left = Math.min(...xs);
++  const right = Math.max(...xs);
++  const top = Math.min(...ys);
++  const bottom = Math.max(...ys);
++
++  if (right <= left || bottom <= top) {
++    alert("The selected geography has no usable area.");
++    return;
++  }
++
++  const placement = await atlasPlaceGeography(polygons, width, height);
++  if (!placement) return;
++
++  polygons = placement.polygons;
++  const choice = placement.choice;
++  const additive = choice !== "3";
++
++  // The interactive preview already supplies map coordinates.
++  const scale = 1;
++  const offsetX = 0;
++  const offsetY = 0;
++
++  const canvas = document.createElement("canvas");
++  canvas.width = 1600;
++  canvas.height = Math.max(1, Math.round(1600 * height / width));
++
++  const ctx = canvas.getContext("2d");
++  if (!ctx) return;
++
++  ctx.scale(canvas.width / width, canvas.height / height);
++  ctx.fillStyle = "white";
++
++  for (const poly of polygons) {
++    ctx.beginPath();
++    poly.forEach(([x, y], i) => {
++      const px = x * scale + offsetX;
++      const py = y * scale + offsetY;
++      if (i === 0) ctx.moveTo(px, py);
++      else ctx.lineTo(px, py);
++    });
++    ctx.closePath();
++    ctx.fill();
++  }
++
++  const pixels = ctx.getImageData(
++    0, 0, canvas.width, canvas.height
++  ).data;
++
++  const heights = new Uint8Array(grid.points.length);
++  const queue: number[] = [];
++  const distance = new Int32Array(grid.points.length);
++  distance.fill(-1);
++
++  let landCount = 0;
++
++  grid.points.forEach(([x, y], i) => {
++    const px = Math.max(0, Math.min(
++      canvas.width - 1,
++      Math.floor(x / width * canvas.width)
++    ));
++    const py = Math.max(0, Math.min(
++      canvas.height - 1,
++      Math.floor(y / height * canvas.height)
++    ));
++
++    const alpha = pixels[(py * canvas.width + px) * 4 + 3];
++
++    if (alpha >= 128) {
++      heights[i] = 20;
++      landCount++;
++    } else {
++      heights[i] = 0;
++      distance[i] = 0;
++      queue.push(i);
++    }
++  });
++
++  if (landCount < 200) {
++    alert("Too few land cells. Increase map resolution or enlarge the imported geography.");
++    return;
++  }
++
++  for (let head = 0; head < queue.length; head++) {
++    const i = queue[head];
++
++    for (const neighbour of grid.cells.c[i]) {
++      if (distance[neighbour] !== -1) continue;
++      distance[neighbour] = distance[i] + 1;
++      queue.push(neighbour);
++    }
++  }
++
++  for (let i = 0; i < heights.length; i++) {
++    if (heights[i] < 20) continue;
++
++    const d = Math.max(0, distance[i]);
++    const variation =
++      Math.sin(grid.points[i][0] * 0.018) *
++      Math.cos(grid.points[i][1] * 0.021) * 5;
++
++    heights[i] = Math.round(Math.max(
++      20, Math.min(85, 20 + d * 2 + variation)
++    ));
++  }
++
++  if (additive) {
++    let overlap = 0;
++    let added = 0;
++
++    for (let i = 0; i < heights.length; i++) {
++      if (heights[i] >= 20) {
++        if (grid.cells.h[i] >= 20) overlap++;
++        else added++;
++      }
++    }
++
++    if (!added) {
++      alert("No new land fits at this position. Try another location.");
++      return;
++    }
++
++    if (choice === "1" && overlap > 0) {
++      alert("The new landmass overlaps existing land. Try another position or use Attach mode.");
++      return;
++    }
++
++    if (choice === "2" && overlap === 0) {
++      alert("The new landmass does not overlap existing land. Move it closer to the coastline.");
++      return;
++    }
++
++    if (!confirm(
++      "Add " + added + " new land cells? " +
++      overlap + " cells overlap existing land. " +
++      "Existing elevations will be retained. " +
++      "The restoration engine will attempt to preserve existing world data, " +
++      "but some geographical and political information may change. " +
++      "Save a map backup before continuing."
++    )) return;
++
++    for (let i = 0; i < heights.length; i++) {
++      if (grid.cells.h[i] >= 20 || heights[i] < 20) {
++        heights[i] = grid.cells.h[i];
++      }
++    }
++  } else {
++    if (!confirm(
++      "Replace the entire existing world? Existing settlements and political data will be regenerated."
++    )) return;
++  }
++
++  open({mode: additive ? "risk" : "erase"});
++  grid.cells.h = heights;
++
++  Options.set(o => {
++    o.app.heightmapEditor.allowErosion = false;
++  });
++
++  ensureEl<HTMLInputElement>("allowErosion").checked = false;
++
++  mockHeightmap();
++  updateHistory();
++
++  await finalizeHeightmap();
++}
++
++
++async function moveAtlasIsland(): Promise<void> {
++  if (options.app.mode) {
++    alert("Finish the current editing operation first.");
++    return;
++  }
++
++  const viewbox = document.querySelector<SVGGElement>("#viewbox");
++  if (!viewbox) return;
++
++  const width = options.map.graph.width;
++  const height = options.map.graph.height;
++
++  alert("Tap the island or continent you want to move.");
++
++  const selection = await new Promise<number | null>(resolve => {
++    const cancel = document.createElement("button");
++    cancel.textContent = "Cancel island selection";
++    cancel.style.cssText =
++      "position:fixed;top:12px;left:12px;z-index:100000;" +
++      "padding:14px;background:#253441;color:white;border-radius:8px";
++
++    function cleanup() {
++      cancel.remove();
++      viewbox!.removeEventListener("click", pick, true);
++    }
++
++    function pick(e: MouseEvent) {
++      e.preventDefault();
++      e.stopImmediatePropagation();
++
++      const matrix = viewbox!.getScreenCTM();
++      if (!matrix) {
++        cleanup();
++        resolve(null);
++        return;
++      }
++
++      const point = new DOMPoint(e.clientX, e.clientY)
++        .matrixTransform(matrix.inverse());
++
++      let best = -1;
++      let distance = Infinity;
++
++      grid.points.forEach(([x,y], i) => {
++        const d = (x-point.x)**2 + (y-point.y)**2;
++        if (d < distance) {
++          distance = d;
++          best = i;
++        }
++      });
++
++      cleanup();
++      resolve(best >= 0 && grid.cells.h[best] >= 20 ? best : null);
++    }
++
++    cancel.onclick = () => {
++      cleanup();
++      resolve(null);
++    };
++
++    document.body.append(cancel);
++    viewbox.addEventListener("click", pick, true);
++  });
++
++  if (selection === null) return;
++
++  // Identify the connected landmass.
++  const cells = new Set<number>([selection]);
++  const queue = [selection];
++
++  for (let head = 0; head < queue.length; head++) {
++    for (const n of grid.cells.c[queue[head]]) {
++      if (cells.has(n) || grid.cells.h[n] < 20) continue;
++      cells.add(n);
++      queue.push(n);
++    }
++  }
++
++  const points = queue.map(i => grid.points[i]);
++  const cx = points.reduce((sum,p)=>sum+p[0],0)/points.length;
++  const cy = points.reduce((sum,p)=>sum+p[1],0)/points.length;
++
++  const ns = "http://www.w3.org/2000/svg";
++  const preview = document.createElementNS(ns,"g");
++
++  preview.style.touchAction = "none";
++  preview.style.cursor = "move";
++
++  const spacing = Math.sqrt(width*height/grid.points.length);
++
++  for (const [x,y] of points) {
++    const dot = document.createElementNS(ns,"circle");
++    dot.setAttribute("cx",String(x));
++    dot.setAttribute("cy",String(y));
++    dot.setAttribute("r",String(spacing*.73));
++    dot.setAttribute("fill","#edc879");
++    preview.append(dot);
++  }
++
++  preview.setAttribute("opacity",".7");
++  viewbox.append(preview);
++
++  let dx = 0;
++  let dy = 0;
++  let angle = 0;
++  let scale = 1;
++
++  const panel = document.createElement("section");
++
++  panel.style.cssText =
++    "position:fixed;right:12px;top:12px;z-index:100000;" +
++    "width:min(300px,40vw);max-height:calc(100dvh - 100px);" +
++    "overflow:auto;background:#253441;color:white;" +
++    "padding:16px;border-radius:12px;font:14px system-ui";
++
++  panel.innerHTML = `
++    <h3>Transform landmass</h3>
++    <p>Drag the highlighted island.</p>
++    <p>${cells.size} selected land cells</p>
++    <label>Rotation</label>
++    <input id="atlasMoveAngle" type="range"
++      min="-180" max="180" value="0">
++    <label>Scale</label>
++    <input id="atlasMoveScale" type="range"
++      min="25" max="200" value="100">
++    <label>
++      <input id="atlasMoveCopy" type="checkbox"> Duplicate instead of move
++    </label>
++    <button id="atlasMoveApply">Apply transformation</button>
++    <button id="atlasMoveCancel">Cancel</button>
++  `;
++
++  panel.querySelectorAll<HTMLElement>(
++    "button,label,input[type=range]"
++  ).forEach(el => {
++    el.style.display = "block";
++    el.style.width = "100%";
++    el.style.margin = "10px 0";
++  });
++
++  panel.querySelectorAll<HTMLButtonElement>("button")
++    .forEach(el => {
++      el.style.minHeight = "44px";
++    });
++
++  function redraw() {
++    preview.setAttribute("transform",
++      `translate(${dx} ${dy}) translate(${cx} ${cy}) ` +
++      `rotate(${angle}) scale(${scale}) translate(${-cx} ${-cy})`
++    );
++  }
++
++  let pointer: number | null = null;
++  let last: DOMPoint | null = null;
++
++  function mapPoint(e: PointerEvent) {
++    const matrix = viewbox!.getScreenCTM();
++    return matrix
++      ? new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse())
++      : null;
++  }
++
++  preview.addEventListener("pointerdown",e=>{
++    e.preventDefault();
++    e.stopPropagation();
++    pointer = e.pointerId;
++    last = mapPoint(e);
++    preview.setPointerCapture(e.pointerId);
++  });
++
++  preview.addEventListener("pointermove",e=>{
++    if (pointer !== e.pointerId || !last) return;
++    e.preventDefault();
++    e.stopPropagation();
++    const next = mapPoint(e);
++    if (!next) return;
++    dx += next.x-last.x;
++    dy += next.y-last.y;
++    last = next;
++    redraw();
++  });
++
++  preview.addEventListener("pointerup",()=>{
++    pointer=null;
++    last=null;
++  });
++
++  preview.addEventListener("pointercancel",()=>{
++    pointer=null;
++    last=null;
++  });
++
++  preview.addEventListener("touchstart",e=>e.stopPropagation(),{passive:true});
++  preview.addEventListener("touchmove",e=>e.stopPropagation(),{passive:true});
++  preview.addEventListener("mousedown",e=>e.stopPropagation());
++
++  panel.querySelector<HTMLInputElement>("#atlasMoveAngle")!.oninput = e=>{
++    angle=+(e.target as HTMLInputElement).value;
++    redraw();
++  };
++
++  panel.querySelector<HTMLInputElement>("#atlasMoveScale")!.oninput = e=>{
++    scale=+(e.target as HTMLInputElement).value/100;
++    redraw();
++  };
++
++  const apply = await new Promise<boolean>(resolve=>{
++    panel.querySelector<HTMLButtonElement>("#atlasMoveApply")!.onclick=()=>resolve(true);
++    panel.querySelector<HTMLButtonElement>("#atlasMoveCancel")!.onclick=()=>resolve(false);
++    document.body.append(panel);
++  });
++
++  const copy = panel.querySelector<HTMLInputElement>("#atlasMoveCopy")!.checked;
++  panel.remove();
++  preview.remove();
++
++  if (!apply) return;
++
++  const original = new Uint8Array(grid.cells.h);
++  const heights = new Uint8Array(original);
++  const a = angle*Math.PI/180;
++
++  // Rasterise the original landmass and its elevations.
++  const canvas=document.createElement("canvas");
++  canvas.width=Math.min(4096,Math.ceil(width*2));
++  canvas.height=Math.min(4096,Math.ceil(height*2));
++
++  const ctx=canvas.getContext("2d");
++  if (!ctx) return;
++
++  ctx.scale(canvas.width/width,canvas.height/height);
++
++  for (const i of queue) {
++    const [x,y]=grid.points[i];
++    ctx.fillStyle=`rgb(${original[i]},0,0)`;
++    ctx.beginPath();
++    ctx.arc(x,y,spacing*.73,0,Math.PI*2);
++    ctx.fill();
++  }
++
++  const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
++
++  if (!copy) {
++    for (const i of queue) heights[i]=0;
++  }
++
++  // Reject transformations that move land beyond the editable world.
++  for (const [x,y] of points) {
++    const px=(x-cx)*scale;
++    const py=(y-cy)*scale;
++    const tx=cx+dx+px*Math.cos(a)-py*Math.sin(a);
++    const ty=cy+dy+px*Math.sin(a)+py*Math.cos(a);
++
++    if (tx<0 || ty<0 || tx>width || ty>height) {
++      alert("The island extends beyond the editable world.");
++      return;
++    }
++  }
++
++  let overlap=0;
++  let placed=0;
++
++  grid.points.forEach(([x,y],i)=>{
++    const px=x-cx-dx;
++    const py=y-cy-dy;
++
++    const ox=cx+(px*Math.cos(a)+py*Math.sin(a))/scale;
++    const oy=cy+(-px*Math.sin(a)+py*Math.cos(a))/scale;
++
++    const ix=Math.floor(ox/width*canvas.width);
++    const iy=Math.floor(oy/height*canvas.height);
++
++    if(ix<0||iy<0||ix>=canvas.width||iy>=canvas.height)return;
++
++    const offset=(iy*canvas.width+ix)*4;
++
++    if(pixels[offset+3]<128)return;
++
++    if(original[i]>=20&&(copy||!cells.has(i))){
++      overlap++;
++      return;
++    }
++
++    heights[i]=Math.max(20,pixels[offset]);
++    placed++;
++  });
++
++  if(overlap){
++    alert("The selected island overlaps existing geography. Try another position.");
++    return;
++  }
++
++  if(placed<3){
++    alert("The new island is too small for the current map resolution.");
++    return;
++  }
++
++  if(!confirm(
++    "Apply terrain transformation? Existing settlements and political " +
++    "data may be regenerated or relocated incorrectly. " +
++    "Only proceed if you have saved a map backup."
++  ))return;
++
++  open({mode:"risk"});
++  grid.cells.h=heights;
++
++  Options.set(o=>{
++    o.app.heightmapEditor.allowErosion=false;
++  });
++
++  ensureEl<HTMLInputElement>("allowErosion").checked=false;
++  mockHeightmap();
++  updateHistory();
++  await finalizeHeightmap();
++}
++
++export const HeightmapEditor = {
++  moveAtlasIsland,
++  open,
++  redrawDrainage,
++  importAuralis
++};
++
 diff --git a/src/index.html b/src/index.html
 index 1071a5a8..033b35dd 100644
 --- a/src/index.html
