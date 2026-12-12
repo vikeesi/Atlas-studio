@@ -88,7 +88,7 @@ footer button {
 <body>
 <header>
 <strong>ATLAS STUDIO / AURALIS</strong>
-<button id="back">Generator</button>
+<button id="saveToLibrary">Save to library</button><button id="back">Generator</button>
 <button id="sendGenerator">Send to Generator</button>
 <button id="panel">Inspector</button>
 <button id="undo">Undo</button>
@@ -217,7 +217,7 @@ footer button {
 <input type="file" id="imageFile" accept="image/*" hidden>
 <input type="file" id="projectFile" accept=".json,application/json" hidden>
 
-<script>
+<script src="atlas-library.js"></script><script>
 "use strict";
 
 const $ = id => document.getElementById(id);
@@ -935,7 +935,23 @@ $("sendGenerator").onclick = () => {
   }
 };
 
-$("back").onclick = () => location.href = "./";
+$("saveToLibrary").onclick = () => {
+          const r=region();
+
+          if(!r){
+            say("Select a landmass first.");
+            return;
+          }
+
+          try{
+            window.AtlasLibrary.save(r.name,[r.points]);
+            say("Saved to Landmass Library.");
+          }catch{
+            say("Library storage is unavailable.");
+          }
+        };
+
+        $("back").onclick = () => location.href = "./";
 
 state.regions.forEach(normaliseRegion);
 inspect();

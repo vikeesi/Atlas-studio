@@ -68,10 +68,10 @@ footer{padding-bottom:max(8px,env(safe-area-inset-bottom))}
 <footer>
 <button id="previous">Previous shape</button>
 <button id="reroll">Re-roll</button>
-<button id="send">Place in main world</button>
+<button id="saveIsland">Save to library</button><button id="send">Place in main world</button>
 <button id="download">Export geography</button>
 </footer>
-<script>
+<script src="atlas-library.js"></script><script>
 "use strict";
 const $=id=>document.getElementById(id);
 const NS="http://www.w3.org/2000/svg";
@@ -218,7 +218,18 @@ document.querySelectorAll("input,select").forEach(el=>{
  el.addEventListener("input",render);
 });
 
-$("send").onclick=()=>{
+$("saveIsland").onclick=()=>{
+          const name=prompt("Name this landmass","New island");
+          if(!name?.trim())return;
+          try{
+            window.AtlasLibrary.save(name.trim(),polygons);
+            $("status").textContent="Saved to Landmass Library.";
+          }catch{
+            alert("Library storage is full or unavailable.");
+          }
+        };
+
+        $("send").onclick=()=>{
  try{
   sessionStorage.setItem(
    "atlas-transfer",
