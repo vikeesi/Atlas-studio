@@ -176,15 +176,89 @@
           }
         }
 
+        // ATLAS_DIRECT_DROP
+        let ghost = null;
+        let startX = 0;
+        let startY = 0;
+        let dragging = false;
+
+        function removeGhost() {
+          ghost?.remove();
+          ghost = null;
+          dragging = false;
+        }
+
         svg.addEventListener("pointerdown", e => {
+          e.preventDefault();
           e.stopPropagation();
+          startX = e.clientX;
+          startY = e.clientY;
+          dragging = false;
           svg.setPointerCapture(e.pointerId);
+        });
+
+        svg.addEventListener("pointermove", e => {
+          if (!svg.hasPointerCapture(e.pointerId)) return;
+          e.preventDefault();
+          e.stopPropagation();
+
+          if (!dragging &&
+              Math.hypot(e.clientX-startX,e.clientY-startY)>8) {
+            dragging = true;
+            ghost = svg.cloneNode(true);
+
+            ghost.style.cssText = `
+              position:fixed;
+              width:160px;
+              height:110px;
+              background:transparent;
+              pointer-events:none;
+              opacity:.85;
+              z-index:2147483647;
+              transform:translate(-50%,-50%);
+              filter:drop-shadow(0 3px 5px #0008);
+            `;
+
+            const background = ghost.querySelector("rect");
+            background?.remove();
+            document.body.append(ghost);
+          }
+
+          if (ghost) {
+            ghost.style.left = e.clientX+"px";
+            ghost.style.top = e.clientY+"px";
+          }
         });
 
         svg.addEventListener("pointerup", e => {
           e.stopPropagation();
+
+          const wasDragging = dragging;
+          removeGhost();
+
+          sessionStorage.removeItem("atlas-drop-point");
+
+          if (wasDragging) {
+            const target = document.elementFromPoint(
+              e.clientX,e.clientY
+            );
+
+            if (target && panel.contains(target)) return;
+
+            sessionStorage.setItem(
+              "atlas-drop-point",
+              JSON.stringify({
+                x:e.clientX,
+                y:e.clientY
+              })
+            );
+          }
+
           beginPlacement();
         });
+
+        svg.addEventListener("pointercancel",removeGhost);
+        svg.addEventListener("lostpointercapture",removeGhost);
 
         card.append(svg);
 

@@ -1,9 +1,9 @@
 diff --git a/public/atlas-library.js b/public/atlas-library.js
 new file mode 100644
-index 00000000..2e2dfa9f
+index 00000000..43d39366
 --- /dev/null
 +++ b/public/atlas-library.js
-@@ -0,0 +1,252 @@
+@@ -0,0 +1,326 @@
 +
 +(() => {
 +  const key = "atlas-landmass-library-v1";
@@ -182,15 +182,89 @@ index 00000000..2e2dfa9f
 +          }
 +        }
 +
++        // ATLAS_DIRECT_DROP
++        let ghost = null;
++        let startX = 0;
++        let startY = 0;
++        let dragging = false;
++
++        function removeGhost() {
++          ghost?.remove();
++          ghost = null;
++          dragging = false;
++        }
++
 +        svg.addEventListener("pointerdown", e => {
++          e.preventDefault();
 +          e.stopPropagation();
++          startX = e.clientX;
++          startY = e.clientY;
++          dragging = false;
 +          svg.setPointerCapture(e.pointerId);
++        });
++
++        svg.addEventListener("pointermove", e => {
++          if (!svg.hasPointerCapture(e.pointerId)) return;
++          e.preventDefault();
++          e.stopPropagation();
++
++          if (!dragging &&
++              Math.hypot(e.clientX-startX,e.clientY-startY)>8) {
++            dragging = true;
++            ghost = svg.cloneNode(true);
++
++            ghost.style.cssText = `
++              position:fixed;
++              width:160px;
++              height:110px;
++              background:transparent;
++              pointer-events:none;
++              opacity:.85;
++              z-index:2147483647;
++              transform:translate(-50%,-50%);
++              filter:drop-shadow(0 3px 5px #0008);
++            `;
++
++            const background = ghost.querySelector("rect");
++            background?.remove();
++            document.body.append(ghost);
++          }
++
++          if (ghost) {
++            ghost.style.left = e.clientX+"px";
++            ghost.style.top = e.clientY+"px";
++          }
 +        });
 +
 +        svg.addEventListener("pointerup", e => {
 +          e.stopPropagation();
++
++          const wasDragging = dragging;
++          removeGhost();
++
++          sessionStorage.removeItem("atlas-drop-point");
++
++          if (wasDragging) {
++            const target = document.elementFromPoint(
++              e.clientX,e.clientY
++            );
++
++            if (target && panel.contains(target)) return;
++
++            sessionStorage.setItem(
++              "atlas-drop-point",
++              JSON.stringify({
++                x:e.clientX,
++                y:e.clientY
++              })
++            );
++          }
++
 +          beginPlacement();
 +        });
++
++        svg.addEventListener("pointercancel",removeGhost);
++        svg.addEventListener("lostpointercapture",removeGhost);
 +
 +        card.append(svg);
 +
@@ -1731,7 +1805,7 @@ index 00000000..7887ac56
 +
 diff --git a/src/app/chrome/tablet-workspace.ts b/src/app/chrome/tablet-workspace.ts
 new file mode 100644
-index 00000000..a99b6b5b
+index 00000000..1460d877
 --- /dev/null
 +++ b/src/app/chrome/tablet-workspace.ts
 @@ -0,0 +1,251 @@
@@ -1869,7 +1943,7 @@ index 00000000..a99b6b5b
 +  const viewbox = document.getElementById("viewbox");
 +  if (!viewbox) return;
 +
-+  let boundary = document.getElementById("atlasWorldBoundary");
++  let boundary = document.querySelector<SVGRectElement>("#atlasWorldBoundary");
 +
 +  if (!atlasShowBoundary) {
 +    boundary?.remove();
@@ -1999,10 +2073,10 @@ index b847997e..0a8ac5f8 100644
  import { isLinkable, MAP_COMMANDS, openEconomyRegeneration, openMilitaryRegeneration } from "./map-commands";
  
 diff --git a/src/controllers/physical/heightmap-editor.ts b/src/controllers/physical/heightmap-editor.ts
-index 883434db..76fd1e13 100644
+index 883434db..424c6610 100644
 --- a/src/controllers/physical/heightmap-editor.ts
 +++ b/src/controllers/physical/heightmap-editor.ts
-@@ -2137,4 +2137,772 @@ function downloadPreview(): void {
+@@ -2137,4 +2137,823 @@ function downloadPreview(): void {
    };
  }
  
@@ -2029,6 +2103,9 @@ index 883434db..76fd1e13 100644
 +    const ns = "http://www.w3.org/2000/svg";
 +    const group = document.createElementNS(ns, "g");
 +    group.id = "atlasPlacementPreview";
++    group.style.display = "inline";
++    group.style.visibility = "visible";
++    group.style.pointerEvents = "all";
 +
 +    const all = polygons.flat();
 +    const left = Math.min(...all.map(p => p[0]));
@@ -2041,7 +2118,28 @@ index 883434db..76fd1e13 100644
 +
 +    let x = width * 0.75;
 +    let y = height * 0.5;
-+    let size = 25;
++    // ATLAS_DIRECT_DROP
++    try {
++      const raw = sessionStorage.getItem("atlas-drop-point");
++      sessionStorage.removeItem("atlas-drop-point");
++
++      if (raw) {
++        const drop = JSON.parse(raw);
++        const matrix = viewbox.getScreenCTM();
++
++        if (matrix &&
++            Number.isFinite(drop.x) &&
++            Number.isFinite(drop.y)) {
++          const point = new DOMPoint(drop.x,drop.y)
++            .matrixTransform(matrix.inverse());
++
++          x = Math.max(0,Math.min(width,point.x));
++          y = Math.max(0,Math.min(height,point.y));
++        }
++      }
++    } catch {}
++
++    let size = 15;
 +    let rotation = 0;
 +    let transformed: AtlasPoint[][] = [];
 +
@@ -2065,7 +2163,7 @@ index 883434db..76fd1e13 100644
 +
 +    panel.innerHTML = `
 +      <h3 style="margin:0 0 12px">Place geography</h3>
-+      <p>Drag the highlighted landmass into position.</p>
++      <p>Drag the highlighted island or tap its destination.</p>
 +      <label>Import method</label>
 +      <select id="atlasPlacementMode">
 +        <option value="1">Add independent island</option>
@@ -2074,7 +2172,7 @@ index 883434db..76fd1e13 100644
 +      </select>
 +      <label>Size</label>
 +      <input id="atlasPlacementSize" type="range"
-+        min="2" max="100" value="25">
++        min="1" max="100" value="15">
 +      <label>Rotation</label>
 +      <input id="atlasPlacementRotation" type="range"
 +        min="-180" max="180" value="0">
@@ -2142,9 +2240,11 @@ index 883434db..76fd1e13 100644
 +          "points", points.map(p => p.join(",")).join(" ")
 +        );
 +        shape.setAttribute("fill", "#e9c981");
-+        shape.setAttribute("fill-opacity", "0.65");
++        shape.setAttribute("fill-opacity", "0.9");
++        shape.setAttribute("vector-effect","non-scaling-stroke");
++        shape.style.pointerEvents = "all";
 +        shape.setAttribute("stroke", outside ? "#ff7777" : "#ffffff");
-+        shape.setAttribute("stroke-width", "2");
++        shape.setAttribute("stroke-width", "3");
 +        shape.setAttribute("stroke-dasharray", "5 3");
 +        shape.style.cursor = "move";
 +        group.append(shape);
@@ -2228,7 +2328,27 @@ index 883434db..76fd1e13 100644
 +      draw();
 +    };
 +
++    function positionByTap(e: MouseEvent) {
++      if (group.contains(e.target as Node)) return;
++
++      const matrix = viewbox!.getScreenCTM();
++      if (!matrix) return;
++
++      e.preventDefault();
++      e.stopImmediatePropagation();
++
++      const p = new DOMPoint(e.clientX,e.clientY)
++        .matrixTransform(matrix.inverse());
++
++      x = p.x;
++      y = p.y;
++      draw();
++    }
++
++    viewbox.addEventListener("click",positionByTap,true);
++
 +    function close() {
++      viewbox!.removeEventListener("click",positionByTap,true);
 +      panel.remove();
 +      group.remove();
 +    }
@@ -2252,6 +2372,11 @@ index 883434db..76fd1e13 100644
 +}
 +
 +async function importAuralis(): Promise<void> {
++  if (document.getElementById("atlasPlacementPreview")) {
++    alert("Finish or cancel the current placement first.");
++    return;
++  }
++
 +  if (options.app.mode) {
 +    alert("Finish the current editing operation first.");
 +    return;
