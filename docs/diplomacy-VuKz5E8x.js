@@ -1,0 +1,6 @@
+import{g as e}from"./d3-scale-CsvLxqvl.js";import{W as t,xt as n}from"./options-model-CueWZV0Q.js";import{t as r}from"./layers-B8Mmwceo.js";import{a as i}from"./node-utils-DhWtuQhr.js";var a=`diplomacyMark`,o=0;function s(t){for(let r of pack.states){if(!r.i||r.removed)continue;let a=r.diplomacy?.[t],o=a&&n[a]?.color||`#4682b4`;i(`state${r.i}`)?.setAttribute(`fill`,o),i(`state-gap${r.i}`)?.setAttribute(`stroke`,o),i(`state-border${r.i}`)?.setAttribute(`stroke`,e(o).darker().hex())}c(t)}function c(e){if(e===o&&i(a))return;l(),o=e;let{cells:n}=pack,s=[];for(let t of n.i)n.state[t]===e&&s.push(t);let c=t(s,pack);c&&r.get(`debug`).find()?.insertAdjacentHTML(`beforeend`,`<g id="${a}" pointer-events="none" fill="none">
+      <path d="${c}" stroke="#fff" stroke-width="3" stroke-opacity=".8" />
+      <path d="${c}" stroke="#000" stroke-width="2" stroke-dasharray="8 6">
+        <animate attributeName="stroke-dashoffset" from="0" to="-14" dur="0.7s" repeatCount="indefinite" />
+      </path>
+    </g>`)}function l(){o=0,i(a)?.remove()}export{s as n,l as t};

@@ -1,0 +1,18 @@
+import{i as e,o as t,p as n}from"./node-utils-DhWtuQhr.js";import{t as r}from"./controllers-Bt1G1WcP.js";import{b as i}from"./options-model-CueWZV0Q.js";import{t as a}from"./pack-generator-Cqr2yQ6c.js";import{T as o,t as s}from"./layers-B8Mmwceo.js";import{t as c}from"./dialog-GHRgLD6j.js";import{n as l,t as u}from"./control-points-ywnMQ5PB.js";import{t as d}from"./map-placement-CvunQdDe.js";import{f}from"./app-BSI78c6H.js";import{s as p,t as m}from"./tooltips-DvZ2wGQx.js";import{D as h,r as g,w as _}from"./index-Db2ruN-Q.js";var v=[],y=!1;function b(t){if(options.app.mode)return;d(),c.closeAll(),s.show(`routes`),y=!s.isOn(`cells`),s.show(`cells`),p(g(`Click to add route point`),!0),u(),l(),n(`#viewbox`).style(`cursor`,`crosshair`).on(`click`,C),v=[],x();let r=t||`roads`;e(`routeCreatorGroupSelect`).innerHTML=Object.keys(styles.routes.groups).map(e=>`<option value="${e}" ${e===r?`selected`:``}>${e}</option>`).join(``),c.open(`routeCreator`,{title:g(`Create Route`),position:{my:`left top`,at:`left+10 top+10`,of:`#map`},onClose:D})}function x(){c.destroy(`routeCreator`);let t=`<div id="routeCreator" class="dialog">
+    <div>${g(`Click on map to add/remove route points`)}</div>
+    <div id="routeCreatorBody" class="table" style="margin: 0.3em 0"></div>
+    <div id="routeCreatorBottom">
+      <button id="routeCreatorComplete" data-tip="${g(`Complete route creation`)}" class="icon-check"></button>
+      <button id="routeCreatorCancel" data-tip="${g(`Cancel the creation`)}" class="icon-cancel"></button>
+      <div style="display: inline-block">
+        ${g(`Group`)}:
+        <select id="routeCreatorGroupSelect"></select>
+        <span id="routeCreatorGroupEdit" data-tip="${g(`Edit route groups`)}" class="icon-pencil pointer"></span>
+      </div>
+    </div>
+  </div>`;e(`dialogs`).insertAdjacentHTML(`beforeend`,t),e(`routeCreatorGroupSelect`).addEventListener(`change`,()=>T(v)),e(`routeCreatorGroupEdit`).addEventListener(`click`,()=>void r.RouteGroupsEditor.open()),e(`routeCreatorComplete`).addEventListener(`click`,E),e(`routeCreatorCancel`).addEventListener(`click`,()=>c.close(`routeCreator`)),e(`routeCreatorBody`).addEventListener(`click`,S)}function S(e){let t=e.target;t.classList.contains(`icon-trash-empty`)&&w(t.parentNode.dataset.point)}function C(n){let[r,i]=t(n,this),o=_(r,0,options.map.graph.width),s=_(i,0,options.map.graph.height),c=a.findCell(o,s),l=[h(o,2),h(s,2),c];v.push(l),T(v),e(`routeCreatorBody`).innerHTML+=`<div class="editorLine" style="display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 1em;" data-point="${l.join(`-`)}">
+      <span><b>${g(`Cell`)}</b>: ${c}</span>
+      <span><b>X</b>: ${l[0]}</span>
+      <span><b>Y</b>: ${l[1]}</span>
+      <span data-tip="${g(`Remove`)}" class="icon-trash-empty pointer"></span>
+    </div>`}function w(t){v=v.filter(e=>e.join(`-`)!==t),T(v),e(`routeCreatorBody`).querySelector(`[data-point='${t}']`)?.remove()}function T(t){n(s.get(`debug`).find()).select(`#controlCells`).selectAll(`polygon`).data(t).join(`polygon`).attr(`points`,e=>String(a.getPolygon(e[2]))).attr(`class`,`current`),n(s.get(`debug`).find()).select(`#controlPoints`).selectAll(`circle`).data(t).join(`circle`).attr(`cx`,e=>e[0]).attr(`cy`,e=>e[1]);let r=e(`routeCreatorGroupSelect`).value;o({group:r,points:t})}function E(){let t=v;if(t.length<2){p(g(`Add at least 2 points`),!1,`error`);return}let n=e(`routeCreatorGroupSelect`).value,a=i.create(t,n);o(null),s.draw(`routes`,`goods`,`trade`),r.RouteEditor.open(`route${a}`)}function D(){n(s.get(`debug`).find()).select(`#controlCells`).remove(),n(s.get(`debug`).find()).select(`#controlPoints`).remove(),o(null),f(),m(),y&&s.hide(`cells`),y=!1,v=[],c.destroy(`routeCreator`)}var O={open:b};export{O as RouteCreator};

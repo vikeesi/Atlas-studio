@@ -249,6 +249,10 @@ Apply canvas settings
 <button data-mode="move" class="active">Move</button>
 
 <button data-mode="freehand">Freehand</button>
+<button id="atlasAddCoast">Add coast</button>
+<button id="atlasCutCoast">Cut coast</button>
+<button id="atlasJoinCoast">Join land</button>
+
 <button data-mode="draw">Points</button>
 <button id="atlasDrawingSettings">Drawing settings</button>
 <button id="atlasCancelStroke">Cancel stroke</button>
@@ -270,7 +274,7 @@ Apply canvas settings
 <input type="file" id="imageFile" accept="image/*" hidden>
 <input type="file" id="projectFile" accept=".json,application/json" hidden>
 
-<script src="atlas-library.js"></script><script>
+<script src="atlas-polygon.js"></script><script src="atlas-library.js"></script><script>
 "use strict";
 
 const $ = id => document.getElementById(id);
@@ -1376,6 +1380,255 @@ function smoothStroke(points,amount){
   });
 }
 
+
+
+// ATLAS_COASTLINE_SURGERY
+
+let coastlineOperation="new";
+
+const freehandButton=document.querySelector(
+  '[data-mode="freehand"]'
+);
+
+freehandButton.addEventListener("click",()=>{
+  coastlineOperation="new";
+});
+
+function coastlineMode(operation){
+  const r=region();
+
+  if(!editable(r))return;
+
+  if(!window.polygonClipping){
+    say("Coastline geometry engine unavailable.");
+    return;
+  }
+
+  coastlineOperation=operation;
+
+  setMode("freehand");
+
+  say(
+    operation==="add"
+      ?"Draw an extension overlapping the selected coastline."
+      :operation==="cut"
+      ?"Draw the area you want to remove."
+      :"Draw a connection touching the selected landmasses."
+  );
+}
+
+$("atlasAddCoast").onclick=()=>
+  coastlineMode("add");
+
+$("atlasCutCoast").onclick=()=>
+  coastlineMode("cut");
+
+$("atlasJoinCoast").onclick=()=>
+  coastlineMode("join");
+
+function closedRing(points){
+  const ring=points.map(p=>[
+    Number(p[0]),Number(p[1])
+  ]);
+
+  if(ring.length){
+    ring.push([...ring[0]]);
+  }
+
+  return ring;
+}
+
+function polygonArea(points){
+  let area=0;
+
+  for(let i=0;i<points.length;i++){
+    const a=points[i];
+    const b=points[(i+1)%points.length];
+
+    area+=a[0]*b[1]-b[0]*a[1];
+  }
+
+  return Math.abs(area/2);
+}
+
+function validOutlines(result){
+  if(result.some(p=>p.length>1)){
+    say(
+      "This cut would create an enclosed lake. "+
+      "Interior holes are not supported yet."
+    );
+
+    return null;
+  }
+
+  const outlines=[];
+
+  for(const polygon of result){
+    const ring=polygon[0];
+
+    if(!ring||ring.length<4)continue;
+
+    const points=ring.slice(0,-1);
+
+    if(polygonArea(points)>.000001){
+      outlines.push(points);
+    }
+  }
+
+  return outlines.sort(
+    (a,b)=>polygonArea(b)-polygonArea(a)
+  );
+}
+
+function applyCoastlineSurgery(points){
+  const engine=window.polygonClipping;
+  const target=region();
+
+  if(!engine||!editable(target))return false;
+
+  const brush=[closedRing(points)];
+  const source=[closedRing(target.points)];
+
+  try{
+    const affected=[target];
+    let result;
+
+    if(coastlineOperation==="cut"){
+      result=engine.difference(source,brush);
+
+    }else if(coastlineOperation==="add"){
+
+      const overlap=engine.intersection(
+        source,brush
+      );
+
+      if(!overlap.length){
+        say("Draw across the existing coastline.");
+        return false;
+      }
+
+      result=engine.union(source,brush);
+
+    }else{
+
+      let joined=engine.union(source,brush);
+
+      if(!engine.intersection(source,brush).length){
+        say("The connection must touch the selected landmass.");
+        return false;
+      }
+
+      for(const r of state.regions){
+        if(r.id===target.id)continue;
+
+        const poly=[closedRing(r.points)];
+
+        if(!engine.intersection(poly,brush).length)
+          continue;
+
+        if(r.canon==="Canon locked"){
+          say("The connection touches locked geography.");
+          return false;
+        }
+
+        affected.push(r);
+        joined=engine.union(joined,poly);
+      }
+
+      if(affected.length<2){
+        say("Draw a connection touching at least two landmasses.");
+        return false;
+      }
+
+      if(joined.length!==1){
+        say("The selected geography is not fully connected.");
+        return false;
+      }
+
+      result=joined;
+    }
+
+    const outlines=validOutlines(result);
+
+    if(!outlines)return false;
+
+    if(!outlines.length){
+      say("Use Delete to remove an entire landmass.");
+      return false;
+    }
+
+    if(coastlineOperation==="join"&&
+       !confirm(
+         "Join "+affected.length+
+         " landmasses? Their original outlines "+
+         "will be recoverable using Undo."
+       )){
+      return false;
+    }
+
+    checkpoint();
+
+    const previous=clone(target);
+
+    if(coastlineOperation==="join"){
+      target.joinedRegions=affected
+        .filter(r=>r.id!==target.id)
+        .map(r=>clone(r));
+
+      const removeIds=new Set(
+        affected.slice(1).map(r=>r.id)
+      );
+
+      state.regions=state.regions.filter(
+        r=>!removeIds.has(r.id)
+      );
+    }
+
+    target.points=clone(outlines[0]);
+    target.basePoints=clone(outlines[0]);
+
+    target.coastlineEdited=true;
+
+    for(let i=1;i<outlines.length;i++){
+      const fragment=newRegion(outlines[i]);
+
+      fragment.name=previous.name+" — Fragment "+i;
+      fragment.colour=previous.colour;
+      fragment.category=previous.category;
+      fragment.canon="Draft";
+      fragment.parentRegion=previous.id;
+
+      state.regions.push(fragment);
+    }
+
+    selected=target.id;
+
+    draft=[];
+    freeStroke=null;
+
+    changed();
+
+    say(
+      outlines.length>1
+        ?"Geography split into "+outlines.length+
+          " independent landmasses."
+        :"Coastline updated successfully."
+    );
+
+    return true;
+
+  }catch(error){
+    console.error(error);
+
+    say(
+      "This outline could not be combined. "+
+      "Try a simpler or slightly wider stroke."
+    );
+
+    return false;
+  }
+}
+
 function finishFreehand(){
   if(draft.length<3){
     say("Draw a longer coastline first.");
@@ -1415,6 +1668,12 @@ function finishFreehand(){
 
   if(Math.abs(area)*screenScale*screenScale<8){
     say("Draw a wider, enclosed coastline.");
+    return;
+  }
+
+
+  if(coastlineOperation!=="new"){
+    applyCoastlineSurgery(points);
     return;
   }
 
