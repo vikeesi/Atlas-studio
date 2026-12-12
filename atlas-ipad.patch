@@ -2902,10 +2902,10 @@ index b847997e..0a8ac5f8 100644
  import { isLinkable, MAP_COMMANDS, openEconomyRegeneration, openMilitaryRegeneration } from "./map-commands";
  
 diff --git a/src/controllers/physical/heightmap-editor.ts b/src/controllers/physical/heightmap-editor.ts
-index 883434db..235370f9 100644
+index 883434db..9f70350b 100644
 --- a/src/controllers/physical/heightmap-editor.ts
 +++ b/src/controllers/physical/heightmap-editor.ts
-@@ -2137,4 +2137,1582 @@ function downloadPreview(): void {
+@@ -2137,4 +2137,1711 @@ function downloadPreview(): void {
    };
  }
  
@@ -4027,6 +4027,10 @@ index 883434db..235370f9 100644
 +    width * height / grid.points.length
 +  );
 +
++  // ATLAS_PRECISION_SCULPT
++  let pressure = 1;
++  let navigating = false;
++
 +  const undo: Uint8Array[] = [];
 +  const redo: Uint8Array[] = [];
 +
@@ -4078,9 +4082,14 @@ index 883434db..235370f9 100644
 +
 +  panel.innerHTML = `
 +    <h3 style="margin-top:0">Terrain sculpting</h3>
++    <button id="atlasSculptCollapse">Collapse controls</button>
++    <button id="atlasSculptNavigate">Navigate map</button>
++    <div id="atlasSculptControls">
 +
 +    <label>Brush</label>
 +    <select id="atlasSculptMode">
++      <option value="land">Add land</option>
++      <option value="erase">Erase land</option>
 +      <option value="raise">Raise land</option>
 +      <option value="lower">Lower land</option>
 +      <option value="mountain">Mountains</option>
@@ -4092,26 +4101,35 @@ index 883434db..235370f9 100644
 +      <option value="rough">Roughen terrain</option>
 +    </select>
 +
-+    <label>Brush radius</label>
++    <label>Brush radius: <output id="atlasRadiusValue"></output></label>
 +    <input id="atlasSculptRadius" type="range"
-+      min="2" max="200" value="45">
++      min="1" max="500" value="45">
 +
-+    <label>Brush strength</label>
++    <label>Strength: <output id="atlasStrengthValue"></output></label>
 +    <input id="atlasSculptStrength" type="range"
 +      min="1" max="25" value="8">
 +
-+    <label>Edge softness</label>
++    <label>Softness: <output id="atlasSoftnessValue"></output>%</label>
 +    <input id="atlasSculptSoftness" type="range"
 +      min="0" max="100" value="65">
 +
-+    <label>Target elevation</label>
++    <label>Elevation: <output id="atlasElevationValue"></output></label>
 +    <input id="atlasSculptElevation" type="range"
 +      min="0" max="100" value="55">
 +
 +    <label>
-+      <input type="checkbox" id="atlasSculptLandOnly">
++      <input type="checkbox" id="atlasSculptLandOnly"
++        style="appearance:auto;display:inline-block;width:22px;height:22px">
 +      Affect existing land only
 +    </label>
++
++    <label style="display:flex;gap:8px;align-items:center">
++      <input type="checkbox" id="atlasSculptPressure" checked
++        style="appearance:auto;display:inline-block;width:22px;height:22px">
++      Apple Pencil pressure
++    </label>
++
++    </div>
 +
 +    <p id="atlasSculptStatus">
 +      Paint directly onto the map.
@@ -4146,6 +4164,89 @@ index 883434db..235370f9 100644
 +    return +get<HTMLInputElement>(id).value;
 +  }
 +
++
++
++  function updateBrushValues(){
++    get<HTMLElement>("atlasRadiusValue").textContent=
++      String(value("atlasSculptRadius"));
++
++    get<HTMLElement>("atlasStrengthValue").textContent=
++      String(value("atlasSculptStrength"));
++
++    get<HTMLElement>("atlasSoftnessValue").textContent=
++      String(value("atlasSculptSoftness"));
++
++    get<HTMLElement>("atlasElevationValue").textContent=
++      String(value("atlasSculptElevation"));
++  }
++
++  panel.querySelectorAll<HTMLInputElement>(
++    "input[type=range]"
++  ).forEach(input=>{
++    input.addEventListener("input",updateBrushValues);
++  });
++
++  updateBrushValues();
++
++  get<HTMLButtonElement>("atlasSculptCollapse").onclick=()=>{
++    const controls=get<HTMLElement>("atlasSculptControls");
++    const hidden=controls.style.display==="none";
++
++    controls.style.display=hidden?"block":"none";
++
++    get<HTMLButtonElement>("atlasSculptCollapse").textContent=
++      hidden?"Collapse controls":"Expand controls";
++  };
++
++  get<HTMLButtonElement>("atlasSculptNavigate").onclick=()=>{
++    if(active!==null)return;
++
++    navigating=!navigating;
++
++    surface.style.pointerEvents=
++      navigating?"none":"all";
++
++    brush.style.visibility="hidden";
++
++    get<HTMLButtonElement>("atlasSculptNavigate").textContent=
++      navigating?"Resume sculpting":"Navigate map";
++
++    get<HTMLElement>("atlasSculptStatus").textContent=
++      navigating
++        ?"Pan and zoom freely."
++        :"Sculpting active.";
++  };
++
++  // Cache geographical cell outlines for solid previews.
++  const geometry = grid as unknown as {
++    cells:{v?:number[][]};
++    vertices?:{p:number[][]};
++  };
++
++  const cellPaths:string[]=[];
++
++  for(let i=0;i<grid.points.length;i++){
++    const indices=geometry.cells.v?.[i];
++
++    if(indices?.length && geometry.vertices?.p){
++      const points=indices.map(
++        v=>geometry.vertices!.p[v]
++      ).filter(Boolean);
++
++      if(points.length>=3){
++        cellPaths[i]=
++          "M"+points.map(p=>p.join(",")).join("L")+"Z";
++        continue;
++      }
++    }
++
++    const [x,y]=grid.points[i];
++    const r=spacing*.7;
++
++    cellPaths[i]=
++      `M${x-r},${y-r}h${2*r}v${2*r}h${-2*r}Z`;
++  }
++
 +  function redraw() {
 +    preview.replaceChildren();
 +
@@ -4157,8 +4258,6 @@ index 883434db..235370f9 100644
 +
 +      changed++;
 +
-+      const [x,y]=grid.points[i];
-+      const r=spacing*.74;
 +      const h=working[i];
 +
 +      const colour =
@@ -4172,17 +4271,18 @@ index 883434db..235370f9 100644
 +
 +      const d=colours.get(colour)||"";
 +
-+      colours.set(colour,d+
-+        `M${x-r},${y}a${r},${r} 0 1,0 ${2*r},0`+
-+        `a${r},${r} 0 1,0 ${-2*r},0`
-+      );
++
++      colours.set(colour,d+cellPaths[i]);
++
 +    }
 +
 +    for(const [colour,d] of colours){
 +      const path=document.createElementNS(ns,"path");
 +      path.setAttribute("d",d);
 +      path.setAttribute("fill",colour);
-+      path.setAttribute("opacity",".9");
++      path.setAttribute("opacity","1");
++      path.setAttribute("stroke",colour);
++      path.setAttribute("stroke-width",".2");
 +      preview.append(path);
 +    }
 +
@@ -4201,7 +4301,7 @@ index 883434db..235370f9 100644
 +
 +  function checkpoint(){
 +    undo.push(new Uint8Array(working));
-+    if(undo.length>30)undo.shift();
++    if(undo.length>60)undo.shift();
 +    redo.length=0;
 +  }
 +
@@ -4216,7 +4316,8 @@ index 883434db..235370f9 100644
 +
 +  function paint(x:number,y:number){
 +    const radius=value("atlasSculptRadius");
-+    const strength=value("atlasSculptStrength");
++    const strength=
++      value("atlasSculptStrength")*pressure;
 +    const softness=value("atlasSculptSoftness")/100;
 +    const target=value("atlasSculptElevation");
 +
@@ -4252,6 +4353,19 @@ index 883434db..235370f9 100644
 +      let h=source[i];
 +
 +      switch(mode){
++        case "land":
++          if(falloff>.08){
++            h=Math.max(h,20+target*.35*falloff);
++          }
++          break;
++
++        case "erase":
++          if(falloff>.08){
++            h=Math.min(h,19-Math.round(falloff*18));
++          }
++          break;
++
++
 +        case "raise":
 +          h+=amount;
 +          break;
@@ -4318,8 +4432,21 @@ index 883434db..235370f9 100644
 +    });
 +  }
 +
++
++
++  function updatePressure(e:PointerEvent){
++    const enabled=get<HTMLInputElement>(
++      "atlasSculptPressure"
++    ).checked;
++
++    pressure=enabled && e.pointerType==="pen"
++      ?Math.max(.08,Math.min(1,e.pressure))
++      :1;
++  }
++
 +  surface.addEventListener("pointerdown",e=>{
-+    if(active!==null || e.button>0)return;
++    if(navigating||active!==null||e.button>0)return;
++    updatePressure(e);
 +    e.preventDefault();
 +    e.stopPropagation();
 +
@@ -4348,6 +4475,7 @@ index 883434db..235370f9 100644
 +    brush.style.visibility="visible";
 +
 +    if(active!==e.pointerId || !last)return;
++    updatePressure(e);
 +
 +    e.preventDefault();
 +    e.stopPropagation();
@@ -4376,6 +4504,7 @@ index 883434db..235370f9 100644
 +
 +    active=null;
 +    last=null;
++    pressure=1;
 +    brush.style.visibility="hidden";
 +    redraw();
 +  }
