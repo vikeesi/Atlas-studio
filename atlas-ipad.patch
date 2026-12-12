@@ -332,10 +332,10 @@ index 00000000..43d39366
 +})();
 diff --git a/public/auralis.html b/public/auralis.html
 new file mode 100644
-index 00000000..d0c48ea1
+index 00000000..6b5de874
 --- /dev/null
 +++ b/public/auralis.html
-@@ -0,0 +1,961 @@
+@@ -0,0 +1,1771 @@
 +<!DOCTYPE html>
 +<html lang="en-GB">
 +<head>
@@ -421,12 +421,43 @@ index 00000000..d0c48ea1
 +  text-overflow: ellipsis;
 +}
 +
++
++header button,footer button {
++  flex-shrink:0;
++}
++
++#atlasProjectPanel {
++  position:fixed;
++  top:65px;
++  left:12px;
++  width:min(360px,88vw);
++  max-height:calc(100dvh - 150px);
++  overflow:auto;
++  background:#263441;
++  color:white;
++  padding:14px;
++  border-radius:12px;
++  z-index:100000;
++  box-shadow:0 8px 30px #0006;
++}
++
++#atlasProjectPanel button {
++  display:block;
++  width:100%;
++  margin:8px 0;
++  min-height:44px;
++}
++
 +</style>
 +</head>
 +<body>
 +<header>
 +<strong>ATLAS STUDIO / AURALIS</strong>
-+<button id="saveToLibrary">Save to library</button><button id="back">Generator</button>
++<button id="saveToLibrary">Save to library</button><button id="atlasProjects">Projects</button>
++<button id="atlasNewBlank">New blank</button>
++<button id="atlasSavedLands">Library</button>
++<button id="atlasRandomLand">Random island</button>
++<button id="back">Generator</button>
 +<button id="sendGenerator">Send to Generator</button>
 +<button id="panel">Inspector</button>
 +<button id="undo">Undo</button>
@@ -453,6 +484,23 @@ index 00000000..d0c48ea1
 +
 +<label>Current era</label>
 +<input id="era" value="405 S.E.">
++
++<h3>World canvas</h3>
++<label>World width</label>
++<input id="atlasWorldWidth" type="number"
++min="200" max="100000" value="1600">
++
++<label>World height</label>
++<input id="atlasWorldHeight" type="number"
++min="200" max="100000" value="1000">
++
++<label>Ocean colour</label>
++<input id="atlasOceanColour" type="color"
++value="#789bb5">
++
++<button id="atlasApplyDimensions">
++Apply canvas settings
++</button>
 +
 +<h3>Reference map</h3>
 +<div class="stack">
@@ -537,7 +585,12 @@ index 00000000..d0c48ea1
 +
 +<footer>
 +<button data-mode="move" class="active">Move</button>
-+<button data-mode="draw">Draw</button>
++
++<button data-mode="freehand">Freehand</button>
++<button data-mode="draw">Points</button>
++<button id="atlasDrawingSettings">Drawing settings</button>
++<button id="atlasCancelStroke">Cancel stroke</button>
++
 +<button id="finish">Finish shape</button>
 +<button data-mode="reshape">Reshape</button>
 +<button data-mode="pan">Pan</button>
@@ -560,13 +613,25 @@ index 00000000..d0c48ea1
 +
 +const $ = id => document.getElementById(id);
 +const NS = "http://www.w3.org/2000/svg";
-+const KEY = "atlas-auralis-v2";
++
++// ATLAS_BLANK_PROJECTS
++const params = new URLSearchParams(location.search);
++const blankMode = params.has("blank");
++const projectId = params.get("project") || "default";
++
++const KEY = blankMode
++  ? "atlas-blank-" + projectId
++  : "atlas-auralis-v2";
++
 +const clone = x => JSON.parse(JSON.stringify(x));
 +
 +const fresh = () => ({
 +  version: 2,
-+  project: "Auralis",
-+  era: "405 S.E.",
++  project: blankMode ? "Untitled World" : "Auralis",
++  worldWidth:1600,
++  worldHeight:1000,
++  oceanColour:"#789bb5",
++  era: blankMode ? "" : "405 S.E.",
 +  regions: [],
 +  reference: "",
 +  opacity: 45,
@@ -578,7 +643,7 @@ index 00000000..d0c48ea1
 +let view = [0, 0, 1600, 1000];
 +
 +try {
-+  const saved = localStorage.getItem(KEY) || localStorage.getItem("atlas-auralis-v1");
++  const saved = localStorage.getItem(KEY) || (!blankMode ? localStorage.getItem("atlas-auralis-v1") : null);
 +  if (saved) state = {...fresh(), ...JSON.parse(saved)};
 +} catch(e) {}
 +
@@ -656,6 +721,20 @@ index 00000000..d0c48ea1
 +}
 +
 +function render() {
++  const ocean=state.oceanColour||"#789bb5";
++  $("stage").style.background=ocean;
++  $("canvas").style.background=ocean;
++
++  const sea=$("canvas").querySelector("rect");
++  if(sea)sea.setAttribute("fill",ocean);
++
++  $("reference").setAttribute(
++    "width",state.worldWidth||1600
++  );
++
++  $("reference").setAttribute(
++    "height",state.worldHeight||1000
++  );
 +  $("lands").replaceChildren();
 +  $("handles").replaceChildren();
 +
@@ -696,7 +775,7 @@ index 00000000..d0c48ea1
 +      stroke: "#ffffff",
 +      "stroke-width": 3
 +    }, $("handles"));
-+    draft.forEach(p => element("circle", {cx:p[0], cy:p[1], r:5, fill:"#fff"}, $("handles")));
++    if (mode !== "freehand") draft.forEach(p => element("circle", {cx:p[0], cy:p[1], r:5, fill:"#fff"}, $("handles")));
 +  }
 +
 +  $("canvas").setAttribute("viewBox", view.join(" "));
@@ -705,6 +784,9 @@ index 00000000..d0c48ea1
 +}
 +
 +function inspect() {
++  $("atlasWorldWidth").value=state.worldWidth||1600;
++  $("atlasWorldHeight").value=state.worldHeight||1000;
++  $("atlasOceanColour").value=state.oceanColour||"#789bb5";
 +  const r = region();
 +
 +  $("projectName").value = state.project;
@@ -1291,6 +1373,734 @@ index 00000000..d0c48ea1
 +
 +        $("back").onclick = () => location.href = "./";
 +
++
++
++function newBlankProject(){
++  const name=prompt(
++    "Name your new blank atlas",
++    "Untitled World"
++  );
++
++  if(!name?.trim())return;
++
++  save();
++
++  const project=id();
++  const key="atlas-blank-"+project;
++
++  try{
++    localStorage.setItem(key,JSON.stringify({
++      ...fresh(),
++      project:name.trim(),
++      era:"",
++      regions:[],
++      reference:"",
++      worldWidth:1600,
++      worldHeight:1000,
++      oceanColour:"#789bb5"
++    }));
++
++    location.href="auralis.html?blank=1&project="+
++      encodeURIComponent(project);
++
++  }catch(e){
++    say("Could not create project. Storage may be full.");
++  }
++}
++
++$("atlasNewBlank").onclick=newBlankProject;
++
++$("atlasProjects").onclick=()=>{
++  const existing=document.getElementById(
++    "atlasProjectPanel"
++  );
++
++  if(existing){
++    existing.remove();
++    return;
++  }
++
++  const panel=document.createElement("section");
++  panel.id="atlasProjectPanel";
++
++  const heading=document.createElement("h2");
++  heading.textContent="Your atlases";
++  panel.append(heading);
++
++  function button(name,action){
++    const b=document.createElement("button");
++    b.textContent=name;
++    b.onclick=action;
++    panel.append(b);
++  }
++
++  button("New blank atlas",newBlankProject);
++
++  button("Open Auralis",()=>{
++    save();
++    location.href="auralis.html";
++  });
++
++  const keys=Object.keys(localStorage).filter(
++    k=>k.startsWith("atlas-blank-")
++  );
++
++  for(const key of keys){
++    try{
++      const project=JSON.parse(
++        localStorage.getItem(key)
++      );
++
++      button(
++        (project.project||"Untitled World")+
++        " · "+(project.regions?.length||0)+" landmasses",
++        ()=>{
++          save();
++          location.href=
++            "auralis.html?blank=1&project="+
++            encodeURIComponent(
++              key.slice("atlas-blank-".length)
++            );
++        }
++      );
++    }catch(e){}
++  }
++
++  button("Close",()=>panel.remove());
++  document.body.append(panel);
++};
++
++$("atlasApplyDimensions").onclick=()=>{
++  const w=+$("atlasWorldWidth").value;
++  const h=+$("atlasWorldHeight").value;
++
++  if(!Number.isFinite(w)||
++     !Number.isFinite(h)||
++     w<200||h<200||w>100000||h>100000){
++    say("Enter dimensions between 200 and 100,000.");
++    return;
++  }
++
++  checkpoint();
++
++  state.worldWidth=w;
++  state.worldHeight=h;
++  state.oceanColour=$("atlasOceanColour").value;
++
++  view=[0,0,w,h];
++
++  changed();
++  say("Canvas updated. Existing geography retained.");
++};
++
++$("atlasRandomLand").onclick=()=>{
++  checkpoint();
++
++  const rand=seeded(randInt());
++
++  const cx=view[0]+view[2]/2;
++  const cy=view[1]+view[3]/2;
++  const radius=Math.min(view[2],view[3])*.16;
++
++  const elong=.2+rand()*.6;
++
++  const waves=[2,3,5,7,11,19,29,43,61].map(
++    (f,i)=>({
++      f,
++      phase:rand()*Math.PI*2,
++      amp:(.2/(1+i*.45))*(.6+rand())
++    })
++  );
++
++  const points=[];
++
++  for(let i=0;i<360;i++){
++    const a=i/360*Math.PI*2;
++
++    let noise=0;
++
++    for(const w of waves){
++      noise+=Math.sin(a*w.f+w.phase)*w.amp;
++    }
++
++    const r=radius*Math.max(.35,1+noise);
++
++    points.push([
++      cx+Math.cos(a)*r*(1+elong),
++      cy+Math.sin(a)*r
++    ]);
++  }
++
++  const r=newRegion(points);
++
++  r.name="New island";
++  r.category="Island";
++
++  state.regions.push(r);
++  selected=r.id;
++
++  setMode("move");
++  changed();
++
++  say("Island generated. Drag, transform or reroll it.");
++};
++
++$("atlasSavedLands").onclick=()=>{
++  if(!window.AtlasLibrary){
++    say("Landmass Library unavailable.");
++    return;
++  }
++
++  window.AtlasLibrary.open(()=>{
++    try{
++      const raw=sessionStorage.getItem("atlas-transfer");
++
++      const polygons=JSON.parse(raw||"[]");
++
++      if(!Array.isArray(polygons)||!polygons.length)
++        return;
++
++      const all=polygons.flat();
++
++      const box=bounds(all);
++
++      const scale=Math.min(
++        view[2]*.3/Math.max(1,box.w),
++        view[3]*.3/Math.max(1,box.h)
++      );
++
++      const cx=view[0]+view[2]/2;
++      const cy=view[1]+view[3]/2;
++
++      checkpoint();
++
++      for(const points of polygons){
++        const r=newRegion(points.map(([x,y])=>[
++          cx+(x-(box.minX+box.maxX)/2)*scale,
++          cy+(y-(box.minY+box.maxY)/2)*scale
++        ]));
++
++        r.name="Imported landmass";
++        state.regions.push(r);
++        selected=r.id;
++      }
++
++      sessionStorage.removeItem("atlas-transfer");
++      sessionStorage.removeItem("atlas-drop-point");
++
++      setMode("move");
++      changed();
++
++      say("Landmass added. Drag it into position.");
++
++    }catch(e){
++      say("Could not import the selected library asset.");
++    }
++  });
++};
++
++if(blankMode){
++  document.title="Atlas Studio — Blank Atlas";
++
++  const title=document.querySelector("header strong");
++
++  if(title){
++    title.textContent="ATLAS STUDIO / BLANK ATLAS";
++  }
++}
++
++view=[
++  0,0,
++  state.worldWidth||1600,
++  state.worldHeight||1000
++];
++
++
++
++// ATLAS_FREEHAND_DRAWING
++
++const drawingSettings = {
++  detail:90,
++  smoothing:10,
++  autoClose:true
++};
++
++try {
++  Object.assign(
++    drawingSettings,
++    JSON.parse(
++      localStorage.getItem("atlas-drawing-settings")||"{}"
++    )
++  );
++} catch(e) {}
++
++const drawingCanvas=$("canvas");
++
++const freePointers=new Map();
++
++let freeStroke=null;
++let pinchGesture=null;
++let suspendedStroke=false;
++let drawingFrame=0;
++
++function scheduleDrawing(){
++  if(drawingFrame)return;
++
++  drawingFrame=requestAnimationFrame(()=>{
++    drawingFrame=0;
++    render();
++  });
++}
++
++function simplifyStroke(points,tolerance){
++  if(points.length<3)return points;
++
++  function distance(p,a,b){
++    const dx=b[0]-a[0];
++    const dy=b[1]-a[1];
++    const length=dx*dx+dy*dy;
++
++    const t=length
++      ?Math.max(0,Math.min(1,
++        ((p[0]-a[0])*dx+(p[1]-a[1])*dy)/length
++      ))
++      :0;
++
++    return Math.hypot(
++      p[0]-a[0]-dx*t,
++      p[1]-a[1]-dy*t
++    );
++  }
++
++  const kept=new Set([0,points.length-1]);
++  const stack=[[0,points.length-1]];
++
++  while(stack.length){
++    const [a,b]=stack.pop();
++    let best=-1;
++    let max=tolerance;
++
++    for(let i=a+1;i<b;i++){
++      const d=distance(points[i],points[a],points[b]);
++
++      if(d>max){
++        max=d;
++        best=i;
++      }
++    }
++
++    if(best!==-1){
++      kept.add(best);
++      stack.push([a,best],[best,b]);
++    }
++  }
++
++  return points.filter((p,i)=>kept.has(i));
++}
++
++function smoothStroke(points,amount){
++  if(!amount||points.length<4)return points;
++
++  const weight=amount/100*.35;
++
++  return points.map((p,i)=>{
++    const a=points[(i-1+points.length)%points.length];
++    const b=points[(i+1)%points.length];
++
++    return [
++      p[0]*(1-weight)+(a[0]+b[0])*weight/2,
++      p[1]*(1-weight)+(a[1]+b[1])*weight/2
++    ];
++  });
++}
++
++function finishFreehand(){
++  if(draft.length<3){
++    say("Draw a longer coastline first.");
++    return;
++  }
++
++  const matrix=drawingCanvas.getScreenCTM();
++
++  const screenScale=matrix
++    ?Math.hypot(matrix.a,matrix.b)
++    :1;
++
++  const tolerance=
++    (.25+(100-drawingSettings.detail)*.035)/
++    Math.max(.00001,screenScale);
++
++  let points=simplifyStroke(draft,tolerance);
++
++  points=smoothStroke(
++    points,
++    drawingSettings.smoothing
++  );
++
++  if(points.length<3){
++    say("The outline needs at least three points.");
++    return;
++  }
++
++  let area=0;
++
++  for(let i=0;i<points.length;i++){
++    const a=points[i];
++    const b=points[(i+1)%points.length];
++
++    area+=a[0]*b[1]-b[0]*a[1];
++  }
++
++  if(Math.abs(area)*screenScale*screenScale<8){
++    say("Draw a wider, enclosed coastline.");
++    return;
++  }
++
++  checkpoint();
++
++  const r=newRegion(points);
++  r.name="New landmass";
++
++  state.regions.push(r);
++  selected=r.id;
++
++  draft=[];
++  freeStroke=null;
++
++  changed();
++
++  say("Landmass created. Draw another or select Move.");
++}
++
++function addStrokePoint(e){
++  const p=point(e);
++  const last=draft[draft.length-1];
++
++  const matrix=drawingCanvas.getScreenCTM();
++
++  const scale=matrix
++    ?Math.hypot(matrix.a,matrix.b)
++    :1;
++
++  if(!last||
++     Math.hypot(p[0]-last[0],p[1]-last[1])*scale>=.7){
++    draft.push(p);
++  }
++}
++
++function beginPinch(){
++  const fingers=Array.from(freePointers.values());
++
++  if(fingers.length<2)return;
++
++  const [a,b]=fingers;
++
++  const centreX=(a.x+b.x)/2;
++  const centreY=(a.y+b.y)/2;
++
++  pinchGesture={
++    distance:Math.max(1,
++      Math.hypot(a.x-b.x,a.y-b.y)
++    ),
++    anchor:point({
++      clientX:centreX,
++      clientY:centreY
++    }),
++    original:[...view]
++  };
++
++  if(freeStroke!==null){
++    suspendedStroke=true;
++    freeStroke=null;
++  }
++}
++
++function updatePinch(){
++  const fingers=Array.from(freePointers.values());
++
++  if(!pinchGesture||fingers.length<2)return;
++
++  const [a,b]=fingers;
++
++  const distance=Math.max(
++    1,Math.hypot(a.x-b.x,a.y-b.y)
++  );
++
++  const factor=pinchGesture.distance/distance;
++  const original=pinchGesture.original;
++
++  const w=Math.max(
++    .5,Math.min(1000000,original[2]*factor)
++  );
++
++  const h=w*original[3]/original[2];
++
++  view=[original[0],original[1],w,h];
++
++  drawingCanvas.setAttribute(
++    "viewBox",view.join(" ")
++  );
++
++  const current=point({
++    clientX:(a.x+b.x)/2,
++    clientY:(a.y+b.y)/2
++  });
++
++  view[0]+=pinchGesture.anchor[0]-current[0];
++  view[1]+=pinchGesture.anchor[1]-current[1];
++
++  drawingCanvas.setAttribute(
++    "viewBox",view.join(" ")
++  );
++
++  scheduleDrawing();
++}
++
++drawingCanvas.addEventListener("pointerdown",e=>{
++  if(mode!=="freehand")return;
++  if(e.button>0)return;
++
++  e.preventDefault();
++  e.stopImmediatePropagation();
++
++  freePointers.set(e.pointerId,{
++    x:e.clientX,
++    y:e.clientY
++  });
++
++  drawingCanvas.setPointerCapture(e.pointerId);
++
++  if(freePointers.size>=2){
++    beginPinch();
++    return;
++  }
++
++  if(suspendedStroke)return;
++
++  freeStroke=e.pointerId;
++
++  if(drawingSettings.autoClose){
++    draft=[];
++  }
++
++  addStrokePoint(e);
++  scheduleDrawing();
++},true);
++
++drawingCanvas.addEventListener("pointermove",e=>{
++  if(mode!=="freehand")return;
++
++  e.stopImmediatePropagation();
++
++  if(!freePointers.has(e.pointerId))return;
++
++  e.preventDefault();
++
++  freePointers.set(e.pointerId,{
++    x:e.clientX,
++    y:e.clientY
++  });
++
++  if(pinchGesture){
++    updatePinch();
++    return;
++  }
++
++  if(freeStroke!==e.pointerId)return;
++
++  const events=e.getCoalescedEvents
++    ?e.getCoalescedEvents()
++    :[];
++
++  for(const sample of events){
++    addStrokePoint(sample);
++  }
++
++  addStrokePoint(e);
++  scheduleDrawing();
++},true);
++
++function finishPointer(e){
++  if(!freePointers.has(e.pointerId))return;
++
++  e.stopImmediatePropagation();
++
++  freePointers.delete(e.pointerId);
++
++  if(pinchGesture||suspendedStroke){
++    if(freePointers.size<2){
++      pinchGesture=null;
++    }
++
++    if(!freePointers.size){
++      suspendedStroke=false;
++      say("Continue drawing or tap Finish shape.");
++    }
++
++    return;
++  }
++
++  if(freeStroke!==e.pointerId)return;
++
++  freeStroke=null;
++
++  if(e.type==="pointercancel"){
++    scheduleDrawing();
++    return;
++  }
++
++  if(drawingSettings.autoClose){
++    finishFreehand();
++  }else{
++    say("Continue the coastline or tap Finish shape.");
++  }
++
++  scheduleDrawing();
++}
++
++drawingCanvas.addEventListener(
++  "pointerup",finishPointer,true
++);
++
++drawingCanvas.addEventListener(
++  "pointercancel",finishPointer,true
++);
++
++drawingCanvas.addEventListener("wheel",e=>{
++  e.preventDefault();
++
++  const anchor=point(e);
++  const factor=Math.exp(e.deltaY*.0015);
++
++  const w=Math.max(
++    .5,Math.min(1000000,view[2]*factor)
++  );
++
++  const ratio=w/view[2];
++
++  view=[
++    anchor[0]+(view[0]-anchor[0])*ratio,
++    anchor[1]+(view[1]-anchor[1])*ratio,
++    w,
++    view[3]*ratio
++  ];
++
++  render();
++},{passive:false});
++
++const originalFinish=$("finish").onclick;
++
++$("finish").onclick=e=>{
++  if(mode==="freehand"){
++    finishFreehand();
++  }else{
++    originalFinish?.call($("finish"),e);
++  }
++};
++
++$("atlasCancelStroke").onclick=()=>{
++  draft=[];
++  freeStroke=null;
++  pinchGesture=null;
++  suspendedStroke=false;
++  freePointers.clear();
++  render();
++
++  say("Unfinished coastline discarded.");
++};
++
++$("atlasDrawingSettings").onclick=()=>{
++  const existing=document.getElementById(
++    "atlasFreehandSettings"
++  );
++
++  if(existing){
++    existing.remove();
++    return;
++  }
++
++  const panel=document.createElement("section");
++  panel.id="atlasFreehandSettings";
++
++  panel.style.cssText=`
++    position:fixed;
++    right:12px;
++    top:65px;
++    width:min(300px,85vw);
++    max-height:calc(100dvh - 150px);
++    overflow:auto;
++    background:#263441;
++    color:white;
++    z-index:100000;
++    padding:16px;
++    border-radius:12px;
++    box-shadow:0 8px 30px #0006;
++  `;
++
++  panel.innerHTML=`
++    <h3>Freehand drawing</h3>
++
++    <label>Coastline detail</label>
++    <input id="freeDetail" type="range"
++      min="0" max="100">
++
++    <label>Coastline smoothing</label>
++    <input id="freeSmooth" type="range"
++      min="0" max="100">
++
++    <label>
++      <input id="freeAutoClose" type="checkbox">
++      Automatically close shapes
++    </label>
++
++    <p>
++      One finger or Apple Pencil to draw.
++      Two fingers to zoom and navigate.
++      Disable automatic closing to draw
++      a continent in several stages.
++    </p>
++
++    <button id="freeSettingsClose">Close</button>
++  `;
++
++  panel.querySelectorAll("input[type=range]")
++    .forEach(el=>{
++      el.style.width="100%";
++      el.style.display="block";
++      el.style.margin="12px 0";
++    });
++
++  const detail=panel.querySelector("#freeDetail");
++  const smooth=panel.querySelector("#freeSmooth");
++  const close=panel.querySelector("#freeAutoClose");
++
++  detail.value=drawingSettings.detail;
++  smooth.value=drawingSettings.smoothing;
++  close.checked=drawingSettings.autoClose;
++
++  function update(){
++    drawingSettings.detail=+detail.value;
++    drawingSettings.smoothing=+smooth.value;
++    drawingSettings.autoClose=close.checked;
++
++    try{
++      localStorage.setItem(
++        "atlas-drawing-settings",
++        JSON.stringify(drawingSettings)
++      );
++    }catch(e){}
++  }
++
++  detail.oninput=update;
++  smooth.oninput=update;
++  close.onchange=update;
++
++  panel.querySelector("#freeSettingsClose")
++    .onclick=()=>panel.remove();
++
++  document.body.append(panel);
++};
++
 +state.regions.forEach(normaliseRegion);
 +inspect();
 +render();
@@ -1805,10 +2615,10 @@ index 00000000..7887ac56
 +
 diff --git a/src/app/chrome/tablet-workspace.ts b/src/app/chrome/tablet-workspace.ts
 new file mode 100644
-index 00000000..8e722214
+index 00000000..3e9f6b48
 --- /dev/null
 +++ b/src/app/chrome/tablet-workspace.ts
-@@ -0,0 +1,251 @@
+@@ -0,0 +1,270 @@
 +import { Controllers } from "@/controllers";
 +// Touch workspace: reuses the original commands and map engine.
 +import { openTab, hideOptions } from "./options-panel";
@@ -1857,6 +2667,17 @@ index 00000000..8e722214
 +  });
 +});
 +
++
++add("Blank Atlas", () => {
++  const url = new URL(
++    "auralis.html",
++    window.location.href
++  );
++
++  url.searchParams.set("blank","1");
++
++  window.open(url.href,"_blank");
++});
 +add("Library", () => {
 +  type LibraryWindow = Window & {
 +    AtlasLibrary?: {
@@ -1888,6 +2709,14 @@ index 00000000..8e722214
 +      alert("Could not load Landmass Library.");
 +    document.head.append(script);
 +  }
++});
++
++add("Sculpt", () => {
++  void Controllers.HeightmapEditor.sculptAtlasTerrain()
++    .catch(error => {
++      console.error(error);
++      alert("Terrain sculpting failed.");
++    });
 +});
 +add("Layers", () => toggleTab("layersTab"));
 +add("Style", () => toggleTab("styleTab"));
@@ -2073,10 +2902,10 @@ index b847997e..0a8ac5f8 100644
  import { isLinkable, MAP_COMMANDS, openEconomyRegeneration, openMilitaryRegeneration } from "./map-commands";
  
 diff --git a/src/controllers/physical/heightmap-editor.ts b/src/controllers/physical/heightmap-editor.ts
-index 883434db..b7e0ec7e 100644
+index 883434db..235370f9 100644
 --- a/src/controllers/physical/heightmap-editor.ts
 +++ b/src/controllers/physical/heightmap-editor.ts
-@@ -2137,4 +2137,889 @@ function downloadPreview(): void {
+@@ -2137,4 +2137,1582 @@ function downloadPreview(): void {
    };
  }
  
@@ -2590,71 +3419,272 @@ index 883434db..b7e0ec7e 100644
 +  const width = options.map.graph.width;
 +  const height = options.map.graph.height;
 +
-+  alert("Tap any landmass to select and transform it.");
++  // ATLAS_ADVANCED_SELECTION
++  if (document.getElementById("atlasSelectionPanel") ||
++      document.getElementById("atlasTransformPanel") ||
++      document.getElementById("atlasPlacementPreview")) {
++    alert("Finish the current geography operation first.");
++    return;
++  }
 +
-+  const selection = await new Promise<number | null>(resolve => {
-+    const cancel = document.createElement("button");
-+    cancel.textContent = "Cancel island selection";
-+    cancel.style.cssText =
-+      "position:fixed;top:12px;left:12px;z-index:100000;" +
-+      "padding:14px;background:#253441;color:white;border-radius:8px";
++  const cells = new Set<number>();
 +
-+    function cleanup() {
-+      cancel.remove();
-+      viewbox!.removeEventListener("click", pick, true);
++  const selectionResult = await new Promise<boolean>(resolve => {
++    const ns = "http://www.w3.org/2000/svg";
++
++    const overlay = document.createElementNS(ns,"g");
++    overlay.style.pointerEvents = "none";
++    viewbox.append(overlay);
++
++    const panel = document.createElement("section");
++    panel.id = "atlasSelectionPanel";
++
++    panel.style.cssText = `
++      position:fixed;
++      top:12px;
++      right:12px;
++      width:min(300px,42vw);
++      max-height:calc(100dvh - 110px);
++      overflow:auto;
++      z-index:100000;
++      background:#253441;
++      color:white;
++      padding:14px;
++      border-radius:12px;
++      font:14px system-ui,sans-serif;
++      box-shadow:0 8px 25px #0005;
++    `;
++
++    panel.innerHTML = `
++      <h3>Select geography</h3>
++
++      <label>Selection method</label>
++      <select id="atlasSelectionType">
++        <option value="single">Connected landmass</option>
++        <option value="multi">Multiple landmasses</option>
++        <option value="outline">Outline selection</option>
++      </select>
++
++      <p id="atlasSelectionHelp">
++        Tap a landmass to select it.
++      </p>
++
++      <p id="atlasSelectionCount">0 cells selected</p>
++
++      <button id="atlasFinishOutline">Finish outline</button>
++      <button id="atlasClearSelection">Clear selection</button>
++      <button id="atlasAcceptSelection">Transform selection</button>
++      <button id="atlasCancelSelection">Cancel</button>
++    `;
++
++    panel.querySelectorAll<HTMLElement>("button,select")
++      .forEach(el=>{
++        el.style.width="100%";
++        el.style.minHeight="44px";
++        el.style.margin="5px 0";
++        el.style.borderRadius="8px";
++      });
++
++    const type = panel.querySelector<HTMLSelectElement>(
++      "#atlasSelectionType"
++    )!;
++
++    const outline: [number,number][] = [];
++
++    const spacing = Math.sqrt(
++      width * height / grid.points.length
++    );
++
++    function redrawSelection() {
++      overlay.replaceChildren();
++
++      const dots = document.createElementNS(ns,"path");
++
++      let d = "";
++
++      for (const i of cells) {
++        const [x,y] = grid.points[i];
++        const r = spacing * .65;
++
++        d += `M${x-r},${y}a${r},${r} 0 1,0 ${2*r},0`+
++             `a${r},${r} 0 1,0 ${-2*r},0`;
++      }
++
++      dots.setAttribute("d",d);
++      dots.setAttribute("fill","#f4ce76");
++      dots.setAttribute("opacity",".65");
++      overlay.append(dots);
++
++      if (outline.length) {
++        const line=document.createElementNS(ns,"polyline");
++
++        line.setAttribute(
++          "points",outline.map(p=>p.join(",")).join(" ")
++        );
++
++        line.setAttribute("fill","none");
++        line.setAttribute("stroke","#fff");
++        line.setAttribute("stroke-width","2");
++        line.setAttribute("vector-effect","non-scaling-stroke");
++        line.setAttribute("stroke-dasharray","5 3");
++        overlay.append(line);
++      }
++
++      panel.querySelector<HTMLElement>(
++        "#atlasSelectionCount"
++      )!.textContent = cells.size+" cells selected";
++
++      panel.querySelector<HTMLButtonElement>(
++        "#atlasAcceptSelection"
++      )!.disabled = !cells.size;
 +    }
 +
-+    function pick(e: MouseEvent) {
++    function connected(seed:number) {
++      const found=new Set<number>([seed]);
++      const todo=[seed];
++
++      for(let head=0;head<todo.length;head++){
++        for(const n of grid.cells.c[todo[head]]){
++          if(found.has(n)||grid.cells.h[n]<20)continue;
++          found.add(n);
++          todo.push(n);
++        }
++      }
++
++      return found;
++    }
++
++    function inside(x:number,y:number) {
++      let result=false;
++
++      for(let i=0,j=outline.length-1;
++          i<outline.length;j=i++){
++
++        const [xi,yi]=outline[i];
++        const [xj,yj]=outline[j];
++
++        if(((yi>y)!==(yj>y)) &&
++          x<(xj-xi)*(y-yi)/(yj-yi)+xi){
++          result=!result;
++        }
++      }
++
++      return result;
++    }
++
++    function pick(e:MouseEvent) {
 +      e.preventDefault();
 +      e.stopImmediatePropagation();
 +
-+      const matrix = viewbox!.getScreenCTM();
-+      if (!matrix) {
-+        cleanup();
-+        resolve(null);
++      const matrix=viewbox!.getScreenCTM();
++      if(!matrix)return;
++
++      const point=new DOMPoint(e.clientX,e.clientY)
++        .matrixTransform(matrix.inverse());
++
++      if(type.value==="outline"){
++        outline.push([point.x,point.y]);
++        redrawSelection();
 +        return;
 +      }
 +
-+      const point = new DOMPoint(e.clientX, e.clientY)
-+        .matrixTransform(matrix.inverse());
++      let best=-1;
++      let distance=Infinity;
 +
-+      let best = -1;
-+      let distance = Infinity;
++      grid.points.forEach(([x,y],i)=>{
++        const d=(x-point.x)**2+(y-point.y)**2;
 +
-+      grid.points.forEach(([x,y], i) => {
-+        const d = (x-point.x)**2 + (y-point.y)**2;
-+        if (d < distance) {
-+          distance = d;
-+          best = i;
++        if(d<distance){
++          distance=d;
++          best=i;
 +        }
 +      });
 +
-+      cleanup();
-+      resolve(best >= 0 && grid.cells.h[best] >= 20 ? best : null);
++      if(best<0||grid.cells.h[best]<20)return;
++
++      const found=connected(best);
++
++      if(type.value==="single"){
++        cells.clear();
++        found.forEach(i=>cells.add(i));
++      }else if(cells.has(best)){
++        found.forEach(i=>cells.delete(i));
++      }else{
++        found.forEach(i=>cells.add(i));
++      }
++
++      redrawSelection();
 +    }
 +
-+    cancel.onclick = () => {
-+      cleanup();
-+      resolve(null);
++    type.onchange=()=>{
++      cells.clear();
++      outline.length=0;
++
++      panel.querySelector<HTMLElement>(
++        "#atlasSelectionHelp"
++      )!.textContent =
++        type.value==="outline"
++          ?"Tap around the area, then finish the outline."
++          :type.value==="multi"
++          ?"Tap several landmasses. Tap again to deselect."
++          :"Tap any connected landmass.";
++
++      redrawSelection();
 +    };
 +
-+    document.body.append(cancel);
-+    viewbox.addEventListener("click", pick, true);
++    panel.querySelector<HTMLButtonElement>(
++      "#atlasFinishOutline"
++    )!.onclick=()=>{
++      if(outline.length<3){
++        alert("Draw at least three outline points.");
++        return;
++      }
++
++      cells.clear();
++
++      grid.points.forEach(([x,y],i)=>{
++        if(grid.cells.h[i]>=20 && inside(x,y)){
++          cells.add(i);
++        }
++      });
++
++      outline.length=0;
++      redrawSelection();
++    };
++
++    panel.querySelector<HTMLButtonElement>(
++      "#atlasClearSelection"
++    )!.onclick=()=>{
++      cells.clear();
++      outline.length=0;
++      redrawSelection();
++    };
++
++    function close(result:boolean){
++      viewbox!.removeEventListener("click",pick,true);
++      overlay.remove();
++      panel.remove();
++      resolve(result);
++    }
++
++    panel.querySelector<HTMLButtonElement>(
++      "#atlasAcceptSelection"
++    )!.onclick=()=>{
++      if(cells.size)close(true);
++    };
++
++    panel.querySelector<HTMLButtonElement>(
++      "#atlasCancelSelection"
++    )!.onclick=()=>close(false);
++
++    document.body.append(panel);
++    viewbox!.addEventListener("click",pick,true);
++    redrawSelection();
 +  });
 +
-+  if (selection === null) return;
++  if(!selectionResult || !cells.size)return;
 +
-+  // Identify the connected landmass.
-+  const cells = new Set<number>([selection]);
-+  const queue = [selection];
-+
-+  for (let head = 0; head < queue.length; head++) {
-+    for (const n of grid.cells.c[queue[head]]) {
-+      if (cells.has(n) || grid.cells.h[n] < 20) continue;
-+      cells.add(n);
-+      queue.push(n);
-+    }
-+  }
++  const queue=Array.from(cells);
 +
 +  const points = queue.map(i => grid.points[i]);
 +  const cx = points.reduce((sum,p)=>sum+p[0],0)/points.length;
@@ -2690,6 +3720,7 @@ index 883434db..b7e0ec7e 100644
 +  let flipX = 1;
 +  let flipY = 1;
 +  let deleting = false;
++  let allowConnection = false;
 +
 +  const panel = document.createElement("section");
 +
@@ -2699,6 +3730,7 @@ index 883434db..b7e0ec7e 100644
 +    "overflow:auto;background:#253441;color:white;" +
 +    "padding:16px;border-radius:12px;font:14px system-ui";
 +
++  panel.id = "atlasTransformPanel";
 +  panel.innerHTML = `
 +    <h3>Transform landmass</h3>
 +    <p>Drag the highlighted island.</p>
@@ -2716,6 +3748,11 @@ index 883434db..b7e0ec7e 100644
 +    <button id="atlasFlipY">Mirror vertically</button>
 +    <button id="atlasTransformReset">Reset transformation</button>
 +    <button id="atlasDeleteLand">Delete landmass</button>
++
++    <label>
++      <input type="checkbox" id="atlasAllowConnection">
++      Allow connection to existing land
++    </label>
 +    <button id="atlasMoveApply">Apply transformation</button>
 +    <button id="atlasMoveCancel">Cancel</button>
 +  `;
@@ -2832,6 +3869,10 @@ index 883434db..b7e0ec7e 100644
 +  });
 +
 +  const copy = panel.querySelector<HTMLInputElement>("#atlasMoveCopy")!.checked;
++  allowConnection = panel.querySelector<HTMLInputElement>(
++    "#atlasAllowConnection"
++  )!.checked;
++
 +  panel.remove();
 +  preview.remove();
 +
@@ -2931,7 +3972,7 @@ index 883434db..b7e0ec7e 100644
 +    placed++;
 +  });
 +
-+  if(overlap){
++  if(overlap && !allowConnection){
 +    alert("The selected island overlaps existing geography. Try another position.");
 +    return;
 +  }
@@ -2960,7 +4001,488 @@ index 883434db..b7e0ec7e 100644
 +  await finalizeHeightmap();
 +}
 +
++
++// ATLAS_TERRAIN_SCULPT
++async function sculptAtlasTerrain(): Promise<void> {
++  if (
++    options.app.mode ||
++    document.getElementById("atlasSelectionPanel") ||
++    document.getElementById("atlasTransformPanel") ||
++    document.getElementById("atlasPlacementPreview") ||
++    document.getElementById("atlasSculptPanel")
++  ) {
++    alert("Finish the current editing operation first.");
++    return;
++  }
++
++  const viewbox = document.querySelector<SVGGElement>("#viewbox");
++  if (!viewbox) return;
++
++  const original = new Uint8Array(grid.cells.h);
++  const working = new Uint8Array(original);
++
++  const width = options.map.graph.width;
++  const height = options.map.graph.height;
++  const spacing = Math.sqrt(
++    width * height / grid.points.length
++  );
++
++  const undo: Uint8Array[] = [];
++  const redo: Uint8Array[] = [];
++
++  const ns = "http://www.w3.org/2000/svg";
++
++  const preview = document.createElementNS(ns,"g");
++  preview.style.pointerEvents = "none";
++  viewbox.append(preview);
++
++  const brush = document.createElementNS(ns,"circle");
++  brush.setAttribute("fill","#ffffff");
++  brush.setAttribute("fill-opacity",".12");
++  brush.setAttribute("stroke","#ffffff");
++  brush.setAttribute("stroke-width","2");
++  brush.setAttribute("vector-effect","non-scaling-stroke");
++  brush.style.pointerEvents = "none";
++  brush.style.visibility = "hidden";
++  viewbox.append(brush);
++
++  const surface = document.createElementNS(ns,"rect");
++  surface.setAttribute("x","0");
++  surface.setAttribute("y","0");
++  surface.setAttribute("width",String(width));
++  surface.setAttribute("height",String(height));
++  surface.setAttribute("fill","transparent");
++  surface.style.pointerEvents="all";
++  surface.style.touchAction="none";
++  surface.style.cursor="crosshair";
++  viewbox.append(surface);
++
++  const panel = document.createElement("section");
++  panel.id = "atlasSculptPanel";
++
++  panel.style.cssText = `
++    position:fixed;
++    right:12px;
++    top:12px;
++    width:min(300px,42vw);
++    max-height:calc(100dvh - 110px);
++    overflow:auto;
++    background:#253441;
++    color:#edf2f6;
++    padding:14px;
++    border-radius:12px;
++    box-shadow:0 8px 25px #0006;
++    z-index:100000;
++    font:14px system-ui,sans-serif;
++  `;
++
++  panel.innerHTML = `
++    <h3 style="margin-top:0">Terrain sculpting</h3>
++
++    <label>Brush</label>
++    <select id="atlasSculptMode">
++      <option value="raise">Raise land</option>
++      <option value="lower">Lower land</option>
++      <option value="mountain">Mountains</option>
++      <option value="smooth">Smooth terrain</option>
++      <option value="coast">Build coastline</option>
++      <option value="channel">Sea channel</option>
++      <option value="plateau">Plateau</option>
++      <option value="ocean">Deep ocean</option>
++      <option value="rough">Roughen terrain</option>
++    </select>
++
++    <label>Brush radius</label>
++    <input id="atlasSculptRadius" type="range"
++      min="2" max="200" value="45">
++
++    <label>Brush strength</label>
++    <input id="atlasSculptStrength" type="range"
++      min="1" max="25" value="8">
++
++    <label>Edge softness</label>
++    <input id="atlasSculptSoftness" type="range"
++      min="0" max="100" value="65">
++
++    <label>Target elevation</label>
++    <input id="atlasSculptElevation" type="range"
++      min="0" max="100" value="55">
++
++    <label>
++      <input type="checkbox" id="atlasSculptLandOnly">
++      Affect existing land only
++    </label>
++
++    <p id="atlasSculptStatus">
++      Paint directly onto the map.
++    </p>
++
++    <button id="atlasSculptUndo">Undo stroke</button>
++    <button id="atlasSculptRedo">Redo stroke</button>
++    <button id="atlasSculptReset">Reset all edits</button>
++    <button id="atlasSculptApply">Apply terrain</button>
++    <button id="atlasSculptCancel">Cancel</button>
++  `;
++
++  panel.querySelectorAll<HTMLElement>(
++    "button,select,input[type=range]"
++  ).forEach(el=>{
++    el.style.display="block";
++    el.style.width="100%";
++    el.style.margin="8px 0";
++  });
++
++  panel.querySelectorAll<HTMLElement>(
++    "button,select"
++  ).forEach(el=>{
++    el.style.minHeight="44px";
++    el.style.borderRadius="8px";
++  });
++
++  const get = <T extends HTMLElement>(id:string) =>
++    panel.querySelector<T>("#"+id)!;
++
++  function value(id:string) {
++    return +get<HTMLInputElement>(id).value;
++  }
++
++  function redraw() {
++    preview.replaceChildren();
++
++    const colours = new Map<string,string>();
++    let changed = 0;
++
++    for(let i=0;i<working.length;i++){
++      if(working[i]===original[i])continue;
++
++      changed++;
++
++      const [x,y]=grid.points[i];
++      const r=spacing*.74;
++      const h=working[i];
++
++      const colour =
++        h<10 ? "#476f92" :
++        h<20 ? "#7295b4" :
++        h<35 ? "#b5c7a5" :
++        h<50 ? "#93aa84" :
++        h<70 ? "#a69d82" :
++        h<85 ? "#8d8882" :
++        "#e2e5dc";
++
++      const d=colours.get(colour)||"";
++
++      colours.set(colour,d+
++        `M${x-r},${y}a${r},${r} 0 1,0 ${2*r},0`+
++        `a${r},${r} 0 1,0 ${-2*r},0`
++      );
++    }
++
++    for(const [colour,d] of colours){
++      const path=document.createElementNS(ns,"path");
++      path.setAttribute("d",d);
++      path.setAttribute("fill",colour);
++      path.setAttribute("opacity",".9");
++      preview.append(path);
++    }
++
++    get<HTMLElement>("atlasSculptStatus").textContent=
++      changed+" terrain cells modified";
++
++    get<HTMLButtonElement>("atlasSculptUndo").disabled=
++      !undo.length;
++
++    get<HTMLButtonElement>("atlasSculptRedo").disabled=
++      !redo.length;
++
++    get<HTMLButtonElement>("atlasSculptApply").disabled=
++      !changed;
++  }
++
++  function checkpoint(){
++    undo.push(new Uint8Array(working));
++    if(undo.length>30)undo.shift();
++    redo.length=0;
++  }
++
++  function point(e:PointerEvent){
++    const matrix=viewbox!.getScreenCTM();
++
++    if(!matrix)return null;
++
++    return new DOMPoint(e.clientX,e.clientY)
++      .matrixTransform(matrix.inverse());
++  }
++
++  function paint(x:number,y:number){
++    const radius=value("atlasSculptRadius");
++    const strength=value("atlasSculptStrength");
++    const softness=value("atlasSculptSoftness")/100;
++    const target=value("atlasSculptElevation");
++
++    const mode=get<HTMLSelectElement>(
++      "atlasSculptMode"
++    ).value;
++
++    const landOnly=get<HTMLInputElement>(
++      "atlasSculptLandOnly"
++    ).checked;
++
++    const source=new Uint8Array(working);
++
++    brush.setAttribute("cx",String(x));
++    brush.setAttribute("cy",String(y));
++    brush.setAttribute("r",String(radius));
++    brush.style.visibility="visible";
++
++    grid.points.forEach(([px,py],i)=>{
++      const d=Math.hypot(px-x,py-y);
++
++      if(d>radius)return;
++      if(landOnly && source[i]<20)return;
++
++      const falloff=Math.pow(
++        Math.max(0,1-d/radius),
++        .2+softness*2.8
++      );
++
++      const amount=strength*falloff;
++      const blend=Math.min(1,amount/12);
++
++      let h=source[i];
++
++      switch(mode){
++        case "raise":
++          h+=amount;
++          break;
++
++        case "lower":
++          h-=amount;
++          break;
++
++        case "mountain":
++          h=Math.max(h,20)+amount*1.6;
++          break;
++
++        case "coast":
++          h+=(25-h)*blend;
++          break;
++
++        case "channel":
++          h+=(8-h)*blend;
++          break;
++
++        case "plateau":
++          h+=(target-h)*blend;
++          break;
++
++        case "ocean":
++          h+=(2-h)*blend;
++          break;
++
++        case "rough":
++          h+=(Math.random()*2-1)*amount;
++          break;
++
++        case "smooth": {
++          const neighbours=grid.cells.c[i];
++          let sum=h;
++          let count=1;
++
++          for(const n of neighbours){
++            sum+=source[n];
++            count++;
++          }
++
++          h+=(sum/count-h)*blend;
++          break;
++        }
++      }
++
++      working[i]=Math.round(
++        Math.max(0,Math.min(100,h))
++      );
++    });
++  }
++
++  let active:number|null=null;
++  let last:DOMPoint|null=null;
++  let frame=0;
++
++  function scheduleRedraw(){
++    if(frame)return;
++
++    frame=requestAnimationFrame(()=>{
++      frame=0;
++      redraw();
++    });
++  }
++
++  surface.addEventListener("pointerdown",e=>{
++    if(active!==null || e.button>0)return;
++    e.preventDefault();
++    e.stopPropagation();
++
++    const p=point(e);
++    if(!p)return;
++
++    checkpoint();
++
++    active=e.pointerId;
++    last=p;
++
++    surface.setPointerCapture(e.pointerId);
++    paint(p.x,p.y);
++    scheduleRedraw();
++  });
++
++  surface.addEventListener("pointermove",e=>{
++    const p=point(e);
++    if(!p)return;
++
++    brush.setAttribute("cx",String(p.x));
++    brush.setAttribute("cy",String(p.y));
++    brush.setAttribute("r",String(
++      value("atlasSculptRadius")
++    ));
++    brush.style.visibility="visible";
++
++    if(active!==e.pointerId || !last)return;
++
++    e.preventDefault();
++    e.stopPropagation();
++
++    const d=Math.hypot(p.x-last.x,p.y-last.y);
++    const step=Math.max(2,value("atlasSculptRadius")*.3);
++    const count=Math.min(30,Math.floor(d/step));
++
++    if(count<1)return;
++
++    for(let i=1;i<=count;i++){
++      const t=i/count;
++
++      paint(
++        last.x+(p.x-last.x)*t,
++        last.y+(p.y-last.y)*t
++      );
++    }
++
++    last=p;
++    scheduleRedraw();
++  });
++
++  function stop(e:PointerEvent){
++    if(active!==e.pointerId)return;
++
++    active=null;
++    last=null;
++    brush.style.visibility="hidden";
++    redraw();
++  }
++
++  surface.addEventListener("pointerup",stop);
++  surface.addEventListener("pointercancel",stop);
++  surface.addEventListener("lostpointercapture",stop);
++
++  surface.addEventListener("click",e=>{
++    e.preventDefault();
++    e.stopImmediatePropagation();
++  });
++
++  surface.addEventListener("mousedown",e=>
++    e.stopPropagation()
++  );
++
++  surface.addEventListener("touchstart",e=>
++    e.stopPropagation(),{passive:true}
++  );
++
++  surface.addEventListener("touchmove",e=>
++    e.stopPropagation(),{passive:true}
++  );
++
++  get<HTMLButtonElement>("atlasSculptUndo").onclick=()=>{
++    const previous=undo.pop();
++    if(!previous)return;
++
++    redo.push(new Uint8Array(working));
++    working.set(previous);
++    redraw();
++  };
++
++  get<HTMLButtonElement>("atlasSculptRedo").onclick=()=>{
++    const next=redo.pop();
++    if(!next)return;
++
++    undo.push(new Uint8Array(working));
++    working.set(next);
++    redraw();
++  };
++
++  get<HTMLButtonElement>("atlasSculptReset").onclick=()=>{
++    checkpoint();
++    working.set(original);
++    redraw();
++  };
++
++  const apply=await new Promise<boolean>(resolve=>{
++    get<HTMLButtonElement>("atlasSculptApply").onclick=()=>{
++      if(active!==null)return;
++
++      let land=0;
++
++      for(const h of working){
++        if(h>=20)land++;
++      }
++
++      if(land<200){
++        alert("Too little land remains for safe regeneration.");
++        return;
++      }
++
++      if(!confirm(
++        "Apply terrain edits? Save a map backup first. "+
++        "Existing world information may be recalculated."
++      ))return;
++
++      resolve(true);
++    };
++
++    get<HTMLButtonElement>("atlasSculptCancel").onclick=()=>{
++      resolve(false);
++    };
++
++    document.body.append(panel);
++    redraw();
++  });
++
++  if(frame)cancelAnimationFrame(frame);
++
++  surface.remove();
++  preview.remove();
++  brush.remove();
++  panel.remove();
++
++  if(!apply)return;
++
++  open({mode:"risk"});
++  grid.cells.h=working;
++
++  Options.set(o=>{
++    o.app.heightmapEditor.allowErosion=false;
++  });
++
++  ensureEl<HTMLInputElement>(
++    "allowErosion"
++  ).checked=false;
++
++  mockHeightmap();
++  updateHistory();
++  await finalizeHeightmap();
++}
++
 +export const HeightmapEditor = {
++  sculptAtlasTerrain,
 +  moveAtlasIsland,
 +  open,
 +  redrawDrainage,
